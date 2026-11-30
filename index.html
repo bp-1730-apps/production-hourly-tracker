@@ -1458,7 +1458,7 @@ function buildLabor(){
   // headcount standards
   h+='<details class="hu" style="margin-top:12px"'+(LB.std?' open':'')+' id="lbStd"><summary>Headcount standards by line and product</summary><div class="sub" style="margin:4px 0 8px">The line standard is used when a product has no headcount. A day is staffed for the largest headcount among that day\'s products (people stay for the whole day). Defaults come from the run rates file; type to change them for everyone.</div>';
   TRACKED.forEach(function(l){var prods=rateRows().filter(function(r){return r.line===l});var sv=((S.hc||{}).std||{})[l];
-    h+='<div class="card" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">'+l+'</b><label class="ck2">Line standard <input type="number" min="0" class="hcin" data-hcl="'+l+'" value="'+(sv>0?sv:'')+'" placeholder="'+(hcLineStd(l)||'')+'"> people</label></div>'+
+    h+='<div class="card" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">'+l+'</b><label class="ck2">Line standard <input type="number" min="0" class="hcin" data-hcl="'+l+'" value="'+(sv>0?sv:'')+'" placeholder="'+(hcLineStd(l)||'')+'"> people</label>'+(prods.length?'<button class="btn" data-hcall="'+l+'">Set all '+l+' products to this</button>':'')+'</div>'+
       (prods.length?'<div class="hcg">'+prods.map(function(r){var o=((S.hc||{}).prod||{})[l+"|"+r.k];return '<label><span><b>'+esc(r.k)+'</b> '+esc(r.name.slice(0,30))+'</span><input type="number" min="0" class="hcin" data-hcp="'+l+'|'+r.k+'" value="'+(o>0?o:'')+'" placeholder="'+(r.people||'')+'"></label>'}).join('')+'</div>':'<div class="sub">No products for this line in the run rates file.</div>')+'</div>'});
   h+='</details>';
   return h;
@@ -1871,7 +1871,7 @@ function onFile(f){
   fr.readAsArrayBuffer(f);
 }
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
+  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-hcall],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
   if(t.dataset.mcl)MC.line=t.dataset.mcl;
   if(t.dataset.dmp){dmOpenProd(t.dataset.dmp);return}
   if(t.dataset.dmt){DM.view=t.dataset.dmt;if(DM.view!=="build")DM.bl=DM.view;render();return}
@@ -1885,6 +1885,11 @@ document.addEventListener("click",function(e){
   if(t.dataset.csv){var R=evalMetric(DM.b,dmFacts(),DM.bl||"ALL"),csv="period,"+R.ser.map(function(s){return '"'+s.name.replace(/"/g,"'")+'"'}).join(",")+"\n"+R.per.map(function(p,i){return perLab(p,R.by,true)+","+R.ser.map(function(s){return s.vals[i]==null?"":(+s.vals[i].toFixed(3))}).join(",")}).join("\n");
     var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=(DM.b.name||"metric").replace(/[^\w -]/g,"")+".csv";document.body.appendChild(a);a.click();a.remove();return}
   if(t.dataset.shreset){var sp=t.dataset.shreset.split("|");resetShift(curDate(),sp[0],sp[1]==="all"?"all":+sp[1]);applyAll();render();return}
+  if(t.dataset.hcall){var hl=t.dataset.hcall,hi=document.querySelector('[data-hcl="'+hl+'"]'),hn=parseFloat(hi&&(hi.value||hi.placeholder));
+    if(!(hn>0)){alert("Type the number of people in the "+hl+" line standard box first.");return}
+    S.hc=JSON.parse(JSON.stringify(S.hc||{std:{},prod:{}}));S.hc.std=S.hc.std||{};S.hc.prod=S.hc.prod||{};S.hc.std[hl]=hn;var hcnt=0;
+    rateRows().forEach(function(r){if(r.line===hl){S.hc.prod[hl+"|"+r.k]=hn;hcnt++}});
+    syncPush("y","hc",S.hc);save();LB.std=true;render();toast("Set "+hcnt+" "+hl+" products to "+hn+" people");return}
   if(t.dataset.lbw){LB.wk=addDays(LB.wk,+t.dataset.lbw);render();return}
   if(t.dataset.lbd){var lp=t.dataset.lbd.split("|");labDialog(lp[0],lp[1]);return}
   if(t.dataset.lbsave){var sk=t.dataset.lbsave,o={};document.querySelectorAll("#modal [data-lba]").forEach(function(i){var v=i.value.trim();if(v==="")return;o[i.dataset.lba]=i.dataset.lba==="note"?v:+v});
