@@ -340,6 +340,13 @@ body{overflow-x:hidden}
 @media(pointer:coarse){.sx{width:40px;height:40px}.sd input,.dn input{width:24px;height:24px}.lk{padding:6px 4px}.pill{padding:8px 14px}.seg button{padding:10px 16px}.tab{padding:10px 16px}}
 .rtabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}.rtabs::-webkit-scrollbar{display:none}.rtabs button{flex:none;white-space:nowrap}
 @media(pointer:coarse){.ctl select,.ctl input,.tools select,.tools input,.rtools select{min-height:40px}}
+/* line speeds */
+.spr{display:grid;grid-template-columns:minmax(220px,1.4fr) repeat(3,minmax(130px,.8fr)) minmax(260px,2fr);gap:10px 16px;align-items:start;padding:12px 14px;margin-bottom:10px}
+.spp{font-size:14px}.spn small,.spt label{display:block;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em}.spn b{font-size:17px;display:block;margin-top:2px}
+.spt{display:grid;gap:8px}.spt textarea{width:100%;margin-top:3px;font:inherit;font-size:16px;padding:7px 9px;border:1px solid rgba(255,255,255,.9);border-radius:10px;background:rgba(255,255,255,.75);resize:vertical}
+.spd{grid-column:1/3;font-size:12px;color:var(--ink)}.ck2{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+@media(max-width:1100px){.spr{grid-template-columns:1fr 1fr 1fr}.spp,.spt{grid-column:1/4}}
+@media(max-width:560px){.spr{grid-template-columns:1fr 1fr}.spp,.spt{grid-column:1/3}}
 </style>
 </head>
 <body>
@@ -371,7 +378,7 @@ body{overflow-x:hidden}
 var TRACKED=["MP4","PXM6","2A","PL1","PL2","2E"], ALL=["2A","PXM6","PL1","MP4","PL2","2E"], NH=24, DAY0=360;
 var DEF_UPC={"005307":12,"005415":6,"008184":6,"005305":12,"005306":12,"005375":6,"005381":6,"005382":6,"005383":6,"005416":6,"005417":6,"005418":6,"005419":6,"008185":6,"008246":6,"008500":6,"008545":12,"005338":6,"005339":6,"005349":6,"005361":6,"005376":6,"005403":6,"005405":6,"005406":6,"005408":6,"005409":6,"008182":8,"008183":8,"008226":6,"008227":6,"008232":6,"008252":6,"008253":6,"008225":6,"005407":6,"005362":6,"005173":6,"008175":6,"008177":6,"008179":6,"008186":6,"008234":6,"005439":12,"005401":6,"008176":6};
 var STORE="hourly_tracker_html_v2", OLDSTORE="hourly_tracker_html_v1";
-var S={cm:{},off:{},syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
+var S={cm:{},off:{},rnote:{},rates:null,syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
 var REMOTE={}, RECENT={}, ARCH={}, IDX={}, HLOAD={}, TR={from:"",to:"",group:"week",metric:"sched",busy:false,msg:"",once:false};
 var showAllChips=false,SEL={},ARCHM={},TRMISS={};
 var AUTO={}, STATS={}, MISSING={}, tab="Board", view="auto", l2lAt=null, l2lErr="", feedUpdated="", schedErr="", pulling=false, rT=null;
@@ -453,7 +460,7 @@ function parseSchedule(rows){
     if(i>=0)cols.item=i;if(p>=0)cols.prod=p;if(s>=0)cols.need=s;if(sd>=0)cols.std=sd;if(th>=0)cols.hrs=th;
     if(e>0&&typeof d[e-1]==="string"&&d[e-1].trim().toUpperCase()==="TIME START")cols.start=e-1});
   if(cols.prod<0||cols.start<0||cols.need<0)throw new Error("Could not find the PRODUCT / CASES NEEDED / TIME START / TIME END headers.");
-  var heads=keys.filter(function(r){return colOf(rows[r],"LINE:")>=0}), out={};
+  var heads=keys.filter(function(r){return colOf(rows[r],"LINE:")>=0}), out={}, warn=[];
   heads.forEach(function(r,bi){
     var end=bi+1<heads.length?heads[bi+1]-1:keys[keys.length-1];
     var lc=colOf(rows[r],"LINE:"),dc=colOf(rows[r],"DATE/DAY:");
@@ -465,13 +472,15 @@ function parseSchedule(rows){
       var d=rows[rr];if(!d)continue;
       var p=d[cols.prod];if(typeof p!=="string"||!p.trim())continue;
       var s=d[cols.start],e=d[cols.start+1];
-      if(!isNum(s)||!isNum(e)||e<=s||s>=2)continue;
+      if(isNum(s)&&isNum(e)&&s>=0&&s<0.25&&e<1.25){s+=1;e+=1}   // before 6am belongs to the end of this plan day (after midnight), e.g. a 1:00 AM 2nd-shift run
+      if(!isNum(s)||!isNum(e)||e<=s||s>=2){if(isNum(d[cols.need])&&d[cols.need]>0)warn.push(line+" "+serialToISO(dv)+": "+p.trim()+" ("+fmt(d[cols.need])+" cases) - "+(!isNum(s)||!isNum(e)?"no start/end time":s>=2?"start time is "+Math.floor(s)+" days out ("+clock(s*1440)+")":"end is not after start")+", not loaded");continue}
       var std=cols.std>=0&&isNum(d[cols.std])?d[cols.std]:0, hrs=cols.hrs>=0&&isNum(d[cols.hrs])?d[cols.hrs]:0;
       var need=std*hrs>0?std*hrs:(isNum(d[cols.need])?d[cols.need]:0);
       var it=cols.item>=0?d[cols.item]:"";it=isNum(it)?String(Math.floor(it)):String(it||"");
       out[key].push({item:it,name:p.trim(),s:s*1440,e:e*1440,need:need,std:std,hrs:hrs});
     }
   });
+  Object.defineProperty(out,"warn",{value:warn,enumerable:false});
   return out;
 }
 
@@ -956,6 +965,8 @@ function applyRemote(x){
   var p=x.k.split("|"),kind=p[0],key=p.slice(1).join("|"),val=x.deleted?null:x.v,store,cur;
   if(kind==="s"){var nv=val?1:0;if((S.useL2L?1:0)===nv)return false;S.useL2L=nv;var cb=$("useL2L");if(cb)cb.checked=!!nv;return true}
   if(kind==="m")store=S.mrun;else if(kind==="a")store=S.acts;else if(kind==="n")store=S.notes;else if(kind==="d")store=S.dones;else if(kind==="u")store=S.upc;
+  else if(kind==="w"){S.rnote=S.rnote||{};if(val==null){if(!(key in S.rnote))return false;delete S.rnote[key];return true}if(JSON.stringify(S.rnote[key])===JSON.stringify(val))return false;S.rnote[key]=val;return true}
+  else if(kind==="q"){if(JSON.stringify(S.rates)===JSON.stringify(val))return false;S.rates=val;return true}
   else if(kind==="o"){S.off=S.off||{};if(val==null){if(!(key in S.off))return false;delete S.off[key];return true}if(JSON.stringify(S.off[key])===JSON.stringify(val))return false;S.off[key]=val;return true}
   else if(kind==="c"){S.cm=S.cm||{};if(val==null){if(!(key in S.cm))return false;delete S.cm[key];return true}if(JSON.stringify(S.cm[key])===JSON.stringify(val))return false;S.cm[key]=val;return true}
   else if(kind==="p"){                                       // a schedule loaded in the app on any device
@@ -1317,7 +1328,7 @@ function buildSchedule(date){
       rows+='<div class="sr'+(cur?' cur':'')+(dh!=null?' fin':'')+(hasM?' ov-on':'')+'" id="run-'+l+'-'+ri+'">'+
         '<div class="stm">'+clock(r.s)+' &ndash; '+clock(pend(r))+'<small>'+(runHrs(r)?runHrs(r).toFixed(1)+' h':'')+(r.ps!=null&&Math.abs(r.ps-r.s)>0.01?' &middot; <span class="shifted">planned '+clock(r.ps)+' ('+(r.s>r.ps?'+':'-')+fmtMin(r.s-r.ps)+')</span>':'')+'</small></div>'+
         '<div class="sp"><span class="sw" style="background:'+c[1]+'"></span><b>'+esc(String(r.item).slice(-6))+'</b> '+esc((r.name||"").slice(0,46))+(cur?' <span class="tg">on now</span>':'')+(runmap[ri]!=null?' <span class="tg">running</span>':'')+'<div class="cbar thin"><i style="width:'+pc.toFixed(0)+'%;background:'+(dh!=null?'#4caf78':'var(--accent)')+'"></i></div></div>'+
-        '<div class="sn"><small>RUN CASES</small>'+fmt(rnd(r.need))+'</div><div class="sn"><small>DUE NOW</small>'+fmt(rnd(due))+'</div>'+
+        (function(){var rt=rateOf(l,r.item);if(!rt||rt.rate==null)return '';var d=r.std&&rt.cph?(r.std-rt.cph)/rt.cph:null;return '<div class="spd">Target speed <b>'+fmt(rt.rate)+' units/min</b>'+(rt.cph?' ('+fmt(rnd(rt.cph))+' cases/h)':'')+(d!=null&&Math.abs(d)>=0.05?' <span class="shifted">schedule uses '+fmt(rnd(r.std))+' cases/h</span>':'')+'</div>'})()+'<div class="sn"><small>RUN CASES</small>'+fmt(rnd(r.need))+'</div><div class="sn"><small>DUE NOW</small>'+fmt(rnd(due))+'</div>'+
         '<div class="si"><small>MADE (TYPE)</small><input class="mcin" inputmode="decimal" placeholder="'+(made>0.5?fmt(rnd(made)):'cases made')+'" data-mcl="'+l+'" data-mcrun="'+ri+'" value="'+(hasM?rnd(S.mrun[mrKey(date,l,ri)]):'')+'">'+(hasM?'<div class="src man">manual &middot; '+Math.round(pc)+'% of run</div>':hasA?'<div class="src man">typed by hour &middot; '+Math.round(pc)+'% of run</div>':hasL?'<div class="src auto">from L2L &middot; '+Math.round(pc)+'% of run &middot; type to override</div>':'<div class="src">no count yet</div>')+'</div>'+
         '<div class="sa">'+st+'</div>'+
         '<label class="sd"><input type="checkbox" data-mcl="'+l+'" data-mcdone="'+ri+'"'+(dh!=null?' checked':'')+'> Done</label>'+
@@ -1336,17 +1347,80 @@ function buildSchedule(date){
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-mcclear="day">Clear manual counts, all lines this day</button><button class="btn" data-mcclear="all">Clear ALL manual counts</button></div>';
   return h;
 }
-var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
+// ---------- Line speeds: target run rates from Run_Rates.xlsx, with notes on suggested changes and on why a line is not at speed
+var RATES=null,SP={line:"ALL",q:""};
+function parseRates(wb){
+  var norm=function(v){return String(v==null?"":v).trim().toUpperCase()},rows=[],by={};
+  function sheetRows(n){return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null})}
+  function hdrMap(r){var m={};(r||[]).forEach(function(v,i){m[norm(v)]=i});return m}
+  var main=null,pr=null;
+  wb.SheetNames.forEach(function(n){var a=sheetRows(n);for(var i=0;i<Math.min(5,a.length);i++){var m=hdrMap(a[i]);
+    if(("IDEAL RUN RATE" in m)&&("ITEM #" in m)&&!main)main={a:a,h:i,m:m};
+    if(("CASES/HOUR" in m)&&("ITEM #" in m)&&!pr)pr={a:a,h:i,m:m}}});
+  if(!main&&!pr)throw new Error('No sheet with "Item #" and "Ideal Run Rate" or "Cases/Hour" headers was found.');
+  var num=function(v){var x=parseFloat(v);return isNaN(x)?null:x};
+  if(pr)pr.a.slice(pr.h+1).forEach(function(r){var it=k6(r[pr.m["ITEM #"]]);if(!it)return;
+    String(r[pr.m["LINE"]]||"").split(/[\/,&]+/).map(function(s){return s.trim().toUpperCase()}).filter(Boolean).forEach(function(l){
+      by[l+"|"+it]={uph:num(r[pr.m["UNITS/HOUR"]]),cph:num(r[pr.m["CASES/HOUR"]]),rate:num(r[pr.m["RUN RATE"]])}})});
+  var seen={};
+  var src=main||pr;
+  src.a.slice(src.h+1).forEach(function(r){var m=src.m,it=k6(r[m["ITEM #"]]);if(!it)return;
+    var lines=String(r[m["LINE"]]||"").split(/[\/,&]+/).map(function(s){return s.trim().toUpperCase()}).filter(Boolean);
+    lines.forEach(function(l){var key=l+"|"+it;if(seen[key])return;seen[key]=1;
+      var p=by[key]||Object.keys(by).filter(function(k){return k.split("|")[1]===it}).map(function(k){return by[k]})[0]||{};
+      var rate=num(r[m["IDEAL RUN RATE"]]);if(rate==null)rate=p.rate!=null?p.rate:num(r[m["RUN RATE"]]);
+      var sch=num(r[m["SCHEDULING %"]]),uph=p.uph!=null?p.uph:(rate!=null?rate*60*(sch||1):null),cph=p.cph!=null?p.cph:null;
+      rows.push({k:it,item:String(r[m["ITEM #"]]).trim(),name:String(r[m["PRODUCT DESCRIPTION"]]||"").trim(),line:l,rate:rate,cyc:num(r[m["IDEAL CYCLE TIME"]]),sch:sch,oee:num(r[m["OEE"]]),
+        lbsh:num(r[m["LBS. PER HOUR"]]),uph:uph,cph:cph,upc:uph&&cph?Math.round(uph/cph*100)/100:null,people:num(r[m["NUMBER OF PEOPLE"]])})})});
+  return {updated:new Date().toISOString().slice(0,10),rows:rows};
+}
+function rateRows(){return (S.rates&&S.rates.rows&&S.rates.rows.length?S.rates:RATES||{rows:[]}).rows}
+function rateOf(line,item){var k=k6(item);if(!k)return null;var rs=rateRows(),hit=null;rs.forEach(function(r){if(r.k===k&&r.line===line)hit=r});if(!hit)rs.forEach(function(r){if(!hit&&r.k===k)hit=r});return hit}
+function spHist(){   // scheduler standard (latest schedule) and achieved cases per scheduled run hour (workbook CASES MFG., last 13 weeks)
+  var o={},from=addDays(opDay(),-91);
+  allDates().slice().sort().forEach(function(d){TRACKED.forEach(function(l){allRunsOf(l,d).forEach(function(r){var k=k6(r.item);if(!k)return;var key=l+"|"+k,x=o[key]=o[key]||{std:null,stdD:"",made:0,hrs:0,runs:0};
+    if(r.std>0){x.std=r.std;x.stdD=d}
+    if(d>=from&&r.made>0&&runHrs(r)>0){x.made+=r.made;x.hrs+=runHrs(r);x.runs++}})})});
+  return o;
+}
+function buildSpeeds(){
+  var rs=rateRows(),L=SP.line,q=SP.q.trim().toLowerCase(),H=spHist(),src=S.rates&&S.rates.rows?S.rates:RATES;
+  var h='<div class="rtop"><div><h2>Line speeds</h2><div class="sub">Target speeds from the run rates file'+(src&&src.updated?' (loaded '+pretty(src.updated)+')':'')+'. Ideal run rate = units per minute at full speed. Target cases/hour = ideal rate x 60 x scheduling % / units per case.</div></div>'+
+    '<div class="rtools"><button class="btn" id="bRates">Load run rates file...</button><input type="file" id="rfile" accept=".xlsx,.xls,.xlsb" style="display:none"></div></div>';
+  if(!rs.length)return h+'<div class="card note-card">No run rates yet. Tap <b>Load run rates file</b> and choose Run_Rates.xlsx (it is shared to every device).</div>';
+  var lines=TRACKED.filter(function(l){return rs.some(function(r){return r.line===l})});
+  h+='<div class="seg rtabs">'+[["ALL","All lines"]].concat(lines.map(function(l){return [l,l]})).map(function(x){return '<button class="'+(L===x[0]?'on':'')+'" data-spl="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+  h+='<div class="card tools"><label>FIND</label><input data-k="spq" value="'+esc(SP.q)+'" placeholder="item or product"><label class="ck2"><input type="checkbox" id="spNotes"'+(SP.notes?' checked':'')+'> only with notes</label><label class="ck2"><input type="checkbox" id="spDiff"'+(SP.diff?' checked':'')+'> only where the schedule uses a different speed</label></div>';
+  var list=rs.filter(function(r){return (L==="ALL"||r.line===L)&&(!q||(r.k+" "+r.item+" "+r.name).toLowerCase().indexOf(q)>=0)});
+  var info=function(r){var x=H[r.line+"|"+r.k]||{},nt=(S.rnote||{})[r.line+"|"+r.k]||{};return {x:x,nt:nt,dif:x.std&&r.cph?(x.std-r.cph)/r.cph:null,ach:x.hrs>0?x.made/x.hrs:null}};
+  if(SP.notes)list=list.filter(function(r){var n=info(r).nt;return n.sug||n.why});
+  if(SP.diff)list=list.filter(function(r){var d=info(r).dif;return d!=null&&Math.abs(d)>=0.05});
+  var nd=0,nn=0;rs.filter(function(r){return L==="ALL"||r.line===L}).forEach(function(r){var i=info(r);if(i.dif!=null&&Math.abs(i.dif)>=0.05)nd++;if(i.nt.sug||i.nt.why)nn++});
+  h+='<div class="kps rep">'+dmKp('PRODUCTS',fmt(rs.filter(function(r){return L==="ALL"||r.line===L}).length),'with a target speed'+(L==="ALL"?'':' on '+L))+dmKp('SCHEDULE USES A DIFFERENT SPEED',fmt(nd),'standard/hr in the workbook is 5%+ off the target')+dmKp('PRODUCTS WITH NOTES',fmt(nn),'suggested changes or reasons')+'</div>';
+  list.sort(function(a,b){return (TRACKED.indexOf(a.line)-TRACKED.indexOf(b.line))||(b.rate||0)-(a.rate||0)||a.name.localeCompare(b.name)});
+  h+=list.map(function(r){var i=info(r),x=i.x,nt=i.nt,key=r.line+"|"+r.k,pc=i.ach!=null&&r.cph?100*i.ach/r.cph:null;
+    return '<div class="card spr"><div class="spp"><span class="pl c-mut">'+r.line+'</span> <b>'+esc(r.k)+'</b> '+esc(r.name)+(r.people?'<div class="sub">'+r.people+' people</div>':'')+'</div>'+
+      '<div class="spn"><small>TARGET SPEED</small><b>'+(r.rate!=null?fmt(r.rate)+' units/min':'&ndash;')+'</b><div class="sub">'+(r.cph?fmt(rnd(r.cph))+' cases/h':'')+(r.sch?' at '+Math.round(r.sch*100)+'%':'')+(r.cyc?' &middot; '+r.cyc.toFixed(2)+' s/unit':'')+'</div></div>'+
+      '<div class="spn"><small>SCHEDULE USES</small><b>'+(x.std?fmt(rnd(x.std))+' cases/h':'&ndash;')+'</b><div class="sub">'+(i.dif==null?(x.std?'':'not in a saved schedule'):Math.abs(i.dif)<0.05?'matches the target':'<span class="'+(i.dif>0?'shifted':'short')+'">'+(i.dif>0?'+':'')+Math.round(i.dif*100)+'% vs target</span>')+'</div></div>'+
+      '<div class="spn"><small>ACHIEVED, LAST 13 WEEKS</small><b>'+(i.ach!=null?fmt(rnd(i.ach))+' cases/h':'&ndash;')+'</b><div class="sub">'+(i.ach!=null?(pc!=null?Math.round(pc)+'% of target &middot; ':'')+x.runs+' run'+(x.runs===1?'':'s'):'no made counts')+'</div></div>'+
+      '<div class="spt"><label>SUGGESTED SPEED CHANGE<textarea rows="2" data-rn="'+key+'|sug" placeholder="e.g. raise to 150 units/min after new filler head">'+esc(nt.sug||'')+'</textarea></label>'+
+      '<label>WHY WE ARE NOT RUNNING AT THIS SPEED<textarea rows="2" data-rn="'+key+'|why" placeholder="e.g. capper jams above 120 units/min">'+esc(nt.why||'')+'</textarea></label>'+(nt.at?'<div class="sub">last edited '+new Date(nt.at).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})+'</div>':'')+'</div></div>'}).join('');
+  if(!list.length)h+='<div class="card note-card">No products match.</div>';
+  h+='<div class="hint">Achieved = cases made (CASES MFG. in the weekly workbooks) / scheduled run hours of the same runs, last 13 weeks. Schedule uses = STANDARD/HR in the most recent saved schedule for that product on that line. Notes are shared with every device.</div>';
+  return h;
+}
+var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+SP.line+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
 function render(){
   rT=null;
   var ae=document.activeElement,fk=null,fpos=0;
   if(ae&&ae.dataset&&ae.dataset.k){fk=ae.dataset.k;try{fpos=ae.selectionStart}catch(e){}}
   var date=curDate(),t=thr(),th="";
-  [["Board",""],["Schedule",""],["Trends"," sep"],["Full schedule",""],["Demand",""]].forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
+  [["Board",""],["Schedule",""],["Line speeds",""],["Trends"," sep"],["Full schedule",""],["Demand",""]].forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
   if(th!==LAST.t){$("tabs").innerHTML=th;LAST.t=th}
   var h="";
   if(tab==="Trends")h=buildTrends();
   else if(tab==="Demand")h=buildDemand();
+  else if(tab==="Line speeds")h=buildSpeeds();
   else if(!date)h='<div class="card welcome"><h2>Waiting for the schedule</h2><p class="sub" style="font-size:15px">It loads by itself from schedule.json. Or open Settings (gear) and choose the weekly workbook.</p>'+(schedErr?'<p class="sub" style="color:var(--badfg)">'+esc(schedErr)+'</p>':'')+'</div>';
   else if(tab==="Schedule")h=buildSchedule(date);
   else if(tab==="Board")h=buildBoard(date);
@@ -1714,18 +1788,27 @@ function fillDates(keep){
   sel.innerHTML=ds.map(function(d){return '<option value="'+d+'">'+pretty(d)+' '+dayname(d)+'</option>'}).join("");
   if(ds.length){var od=opDay(),pick=(keep&&ds.indexOf(keep)>=0)?keep:(ds.indexOf(od)>=0?od:ds[0]);sel.value=pick}
 }
+function onRates(f){
+  var fr=new FileReader();
+  fr.onload=async function(){
+    try{await needXlsx();var wb=XLSX.read(new Uint8Array(fr.result),{type:"array"}),R=parseRates(wb);R.src=f.name;
+      if(!R.rows.length)throw new Error("No products with a run rate were found.");
+      S.rates=R;syncPush("q","table",R);save();render();toast("Loaded "+R.rows.length+" target speeds"+(SYNC.on?" and shared to every device":""))
+    }catch(e){alert("Could not read the run rates file:\n\n"+e.message)}};
+  fr.readAsArrayBuffer(f);
+}
 function onFile(f){
   var fr=new FileReader();
   fr.onload=async function(){
     try{await needXlsx();var parsed=parseSchedule(readRows(new Uint8Array(fr.result))),n=0;
       Object.keys(parsed).forEach(function(k){var p=k.split("|");(S.plans[p[1]]=S.plans[p[1]]||{})[p[0]]=parsed[k];syncPush("p",p[1]+"|"+p[0],parsed[k]);n++});
       save();fillDates(curDate());applyAll();render();
-      alert("Loaded "+n+" line-days from "+f.name+" "+(SYNC.on?"and shared to all your devices (they update within about 15 seconds).":"(this device only; shared entries are not set up).")+"\nEntries already made are kept.");
+      alert("Loaded "+n+" line-days from "+f.name+" "+(SYNC.on?"and shared to all your devices (they update within about 15 seconds).":"(this device only; shared entries are not set up).")+"\nEntries already made are kept."+((parsed.warn||[]).length?"\n\nCheck these rows in the workbook (not loaded):\n- "+parsed.warn.join("\n- "):""));
     }catch(e){alert("Could not read the schedule:\n\n"+e.message)}};
   fr.readAsArrayBuffer(f);
 }
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
+  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
   if(t.dataset.mcl)MC.line=t.dataset.mcl;
   if(t.dataset.dmp){dmOpenProd(t.dataset.dmp);return}
   if(t.dataset.dmt){DM.view=t.dataset.dmt;if(DM.view!=="build")DM.bl=DM.view;render();return}
@@ -1739,6 +1822,8 @@ document.addEventListener("click",function(e){
   if(t.dataset.csv){var R=evalMetric(DM.b,dmFacts(),DM.bl||"ALL"),csv="period,"+R.ser.map(function(s){return '"'+s.name.replace(/"/g,"'")+'"'}).join(",")+"\n"+R.per.map(function(p,i){return perLab(p,R.by,true)+","+R.ser.map(function(s){return s.vals[i]==null?"":(+s.vals[i].toFixed(3))}).join(",")}).join("\n");
     var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=(DM.b.name||"metric").replace(/[^\w -]/g,"")+".csv";document.body.appendChild(a);a.click();a.remove();return}
   if(t.dataset.shreset){var sp=t.dataset.shreset.split("|");resetShift(curDate(),sp[0],sp[1]==="all"?"all":+sp[1]);applyAll();render();return}
+  if(t.dataset.spl){SP.line=t.dataset.spl;render();return}
+  if(t.id==="bRates"){$("rfile").click();return}
   if(t.dataset.sx){SX[t.dataset.sx]=!SX[t.dataset.sx];render();return}
   if(t.dataset.sline){var se=document.getElementById("ln-"+t.dataset.sline);if(se){se.scrollIntoView({behavior:RM?"auto":"smooth",block:"nearest",inline:"start"});se.classList.remove("flash");void se.offsetWidth;se.classList.add("flash")}return}
   if(t.dataset.usel2l){var uk=t.dataset.usel2l;if(uk in AUTO){S.acts[uk]=Math.round(AUTO[uk]);syncPush("a",uk,S.acts[uk]);save();applyAll();render()}return}
@@ -1781,6 +1866,9 @@ document.addEventListener("input",function(e){
     syncPush("a",t.dataset.act,v===""?null:f);save();later(1100)}
   else if(t.dataset.note){if(t.value.trim())S.notes[t.dataset.note]=t.value;else delete S.notes[t.dataset.note];syncPush("n",t.dataset.note,t.value.trim()?t.value:null);save()}
   else if(t.dataset.k==="dmq"){DM.q=t.value;later(300)}
+  else if(t.dataset.k==="spq"){SP.q=t.value;later(300)}
+  else if(t.dataset.rn){var rp=t.dataset.rn.split("|"),rk=rp[0]+"|"+rp[1],nv=Object.assign({},(S.rnote||{})[rk]||{});nv[rp[2]]=t.value;nv.at=Date.now();
+    S.rnote=S.rnote||{};if(!nv.sug&&!nv.why){delete S.rnote[rk];syncPush("w",rk,null)}else{S.rnote[rk]=nv;syncPush("w",rk,nv)}save()}
   else if(t.dataset.b==="name"||t.dataset.b==="prod"){DM.b[t.dataset.b]=t.value;later(400)}
   else if(t.id==="thr")later(900);
   else if(t.id==="cap"){var cv=parseFloat(t.value);if(cv>0){S.capH=cv;save()}later(900)}
@@ -1803,6 +1891,9 @@ document.addEventListener("change",function(e){
       S.dones[mkey]=mh;syncPush("d",mkey,mh)}
     else{delete S.dones[mkey];syncPush("d",mkey,null)}
     save();applyAll();render();return}
+  if(t.id==="rfile"&&t.files[0]){onRates(t.files[0]);t.value="";return}
+  if(t.id==="spNotes"){SP.notes=t.checked;render();return}
+  if(t.id==="spDiff"){SP.diff=t.checked;render();return}
   if(t.id==="file"&&t.files[0]){onFile(t.files[0]);t.value=""}
   else if(t.id==="date"){applyAll();render()}
   else if(t.id==="view"){view=t.value;render()}
@@ -1905,7 +1996,7 @@ document.addEventListener("keydown",function(e){
   if(k==="/"){e.preventDefault();$("q").focus();return}
   if(k==="["||k==="]"){$(k==="["?"dPrev":"dNext").click();return}
   if(/^[1-9]$/.test(k)&&TRACKED[+k-1]){if(tab!=="Schedule")go("Schedule");var le=document.getElementById("ln-"+TRACKED[+k-1]);if(le)le.scrollIntoView({behavior:RM?"auto":"smooth",block:"start"});return}
-  var map={b:"Board",t:"Trends",f:"Full schedule",d:"Demand",s:"Schedule"};
+  var map={b:"Board",t:"Trends",f:"Full schedule",d:"Demand",s:"Schedule",l:"Line speeds"};
   if(map[k.toLowerCase()]){go(map[k.toLowerCase()]);return}
   if(k==="u"&&undoFn){var f2=undoFn;undoFn=null;$("toast").classList.remove("on");f2();toast("Undone");return}
   if(k==="?"){toast("Keys:  / find   S schedule   1-"+TRACKED.length+" jump to line   B board   T trends   F full   D demand   [ ] day   U undo")}
@@ -1920,7 +2011,7 @@ document.addEventListener("keydown",function(e){
     if(tg.closest("input,select,textarea,.tw,.tlt,table,.gantt,.cols,.jump,.seg,.tabs,svg,.modal"))return;   // anything that scrolls sideways keeps its own swipe
     var dir=dx<0?1:-1,hn=tg.closest(".entry,.tlr")&&document.querySelector('[data-hnav="'+dir+'"]');
     if(hn){hn.click();return}
-    var order=["Board","Schedule","Trends","Full schedule","Demand"],i=order.indexOf(tab)+dir;
+    var order=["Board","Schedule","Line speeds","Trends","Full schedule","Demand"],i=order.indexOf(tab)+dir;
     if(i>=0&&i<order.length){tab=order[i];render();window.scrollTo(0,0);var on=document.querySelector(".tab.on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
   },{passive:true});
 })();
@@ -1935,9 +2026,9 @@ netState();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 
 load();$("cap").value=S.capH||20;$("useL2L").checked=!!S.useL2L;TR.to=opDay();TR.from=TR.to.slice(0,4)+"-01-01";fillDates();applyAll();render();
-setTimeout(syncInit,300);setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(pullAll,120000);
+setTimeout(syncInit,300);getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(pullAll,120000);
 setInterval(function(){var a=document.activeElement;if(!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))&&!$("modal").innerHTML)render()},30000);
-window.__T={lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+window.__T={parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>

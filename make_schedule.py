@@ -225,10 +225,13 @@ def parse_schedule(rows, week=None):
             it = str(int(it)) if isinstance(it, float) else str(it or "")
             if cols["start"] >= 0:
                 s, e = d.get(cols["start"]), d.get(cols["start"] + 1)
+                if isinstance(s, float) and isinstance(e, float) and 0 <= s < 0.25 and e < 1.25:
+                    s, e = s + 1, e + 1                    # before 6am = after midnight at the end of this plan day
                 if isinstance(s, float) and isinstance(e, float) and e > s and s < 2:
                     add(out[key], dict(item=it, name=p.strip(), s=s * 1440, e=e * 1440, need=need, std=std, hrs=hrs, **extras(d)))
                     continue
                 if cols["start"] >= 0 and (isinstance(s, float) or isinstance(e, float)):
+                    print("  check workbook row", rr, line, day, p.strip(), "- start/end time not usable, not loaded")
                     continue
             if need > 0:                                   # no times in this layout: keep the daily total
                 add(out[key], dict(item=it, name=p.strip(), s=None, e=None, need=need, std=std, hrs=hrs, **extras(d)))
