@@ -355,6 +355,7 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 .lbchip{width:100%;font-size:12px;padding:5px 10px;border-radius:10px;cursor:pointer;color:var(--ink)}
 .hcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px 14px;margin-top:8px}.hcg label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}.hcg label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hcin{width:70px;padding:5px 6px;border:1px solid rgba(255,255,255,.9);border-radius:8px;background:rgba(255,255,255,.8);text-align:center;font-size:15px}
+.lbpl{display:block;font-size:11px;color:#2f6fb0!important;font-weight:600}
 </style>
 </head>
 <body>
@@ -462,9 +463,10 @@ function readRows(buf){
 function colOf(d,label){for(var k in d){var v=d[k];if(typeof v==="string"&&v.trim().toUpperCase()===label)return +k}return -1}
 function parseSchedule(rows){
   var keys=Object.keys(rows).map(Number).sort(function(a,b){return a-b});
-  var cols={item:-1,prod:-1,start:-1,need:-1,std:-1,hrs:-1};
+  var cols={item:-1,prod:-1,start:-1,need:-1,std:-1,hrs:-1,lbs:-1};
   keys.forEach(function(r){var d=rows[r];
     var i=colOf(d,"ITEM CODE"),p=colOf(d,"PRODUCT"),s=colOf(d,"CASES NEEDED"),e=colOf(d,"TIME END"),sd=colOf(d,"STANDARD/HR"),th=colOf(d,"TOTAL HR");
+    if(cols.lbs<0)for(var lk in d){if(typeof d[lk]==="string"&&/^TOTAL LBS\.? SCHED/i.test(d[lk].trim()))cols.lbs=+lk}
     if(i>=0)cols.item=i;if(p>=0)cols.prod=p;if(s>=0)cols.need=s;if(sd>=0)cols.std=sd;if(th>=0)cols.hrs=th;
     if(e>0&&typeof d[e-1]==="string"&&d[e-1].trim().toUpperCase()==="TIME START")cols.start=e-1});
   if(cols.prod<0||cols.start<0||cols.need<0)throw new Error("Could not find the PRODUCT / CASES NEEDED / TIME START / TIME END headers.");
@@ -485,7 +487,7 @@ function parseSchedule(rows){
       var std=cols.std>=0&&isNum(d[cols.std])?d[cols.std]:0, hrs=cols.hrs>=0&&isNum(d[cols.hrs])?d[cols.hrs]:0;
       var need=std*hrs>0?std*hrs:(isNum(d[cols.need])?d[cols.need]:0);
       var it=cols.item>=0?d[cols.item]:"";it=isNum(it)?String(Math.floor(it)):String(it||"");
-      out[key].push({item:it,name:p.trim(),s:s*1440,e:e*1440,need:need,std:std,hrs:hrs});
+      var run={item:it,name:p.trim(),s:s*1440,e:e*1440,need:need,std:std,hrs:hrs};if(cols.lbs>=0&&isNum(d[cols.lbs])&&d[cols.lbs]>0)run.lbs=d[cols.lbs];out[key].push(run);
     }
   });
   Object.defineProperty(out,"warn",{value:warn,enumerable:false});
@@ -1427,33 +1429,33 @@ function hcLineStd(l){var h=(S.hc||{}).std||{};if(h[l]>0)return +h[l];var c={};r
 function hcProd(l,item){var k=k6(item),o=((S.hc||{}).prod||{})[l+"|"+k];if(o>0)return +o;var r=rateOf(l,item);return r&&r.people>0?r.people:null}
 function laborDay(d,l){
   var all=allRunsOf(l,d);if(!all.length)return null;
-  var runs=runsSorted(l,d),L=labSet(),adj=((S.lab||{})[d+"|"+l])||{},runH=0,need=0,crew=0,why="";
-  all.forEach(function(r){runH+=runHrs(r);need+=r.need||0;var p=hcProd(l,r.item);if(p&&p>crew){crew=p;why=k6(r.item)}});
+  var runs=runsSorted(l,d),L=labSet(),adj=((S.lab||{})[d+"|"+l])||{},runH=0,need=0,crew=0,why="",lbs=0,lbsEst=0;
+  all.forEach(function(r){runH+=runHrs(r);need+=r.need||0;if(r.lbs>0)lbs+=r.lbs;else{var rr=rateOf(l,r.item);if(rr&&rr.lbsh>0&&rr.cph>0&&r.need>0){lbs+=r.need*rr.lbsh/rr.cph;lbsEst++}}var p=hcProd(l,r.item);if(p&&p>crew){crew=p;why=k6(r.item)}});
   var std=hcLineStd(l);if(!crew){crew=std;why="line standard"}
   var span=runs.length?(Math.max.apply(null,runs.map(pend))-Math.min.apply(null,runs.map(function(r){return r.s})))/60:runH;
   var lunches=Math.floor(runH/4+1e-9),paid=Math.max(0,span-lunches*L.lunch);
   if(adj.hrs>0)paid=+adj.hrs;if(adj.crew>0)crew=+adj.crew;
   var crews=adj.crews>0?+adj.crews:(paid>L.split+1e-9?2:1),per=paid/crews,reg=Math.min(L.ot,per),ot=Math.max(0,per-L.ot);
   var regC=crews*crew*reg*L.rate,otC=crews*crew*ot*L.rate*L.otm;
-  return {d:d,l:l,span:span,lunches:lunches,paid:paid,crews:crews,crew:crew,why:why,std:std,per:per,reg:reg*crews,ot:ot*crews,cost:regC+otC,otCost:otC,need:need,runH:runH,adj:adj,note:adj.note||""};
+  return {d:d,l:l,span:span,lunches:lunches,paid:paid,crews:crews,crew:crew,why:why,std:std,per:per,reg:reg*crews,ot:ot*crews,cost:regC+otC,otCost:otC,need:need,lbs:lbs,lbsEst:lbsEst,runH:runH,adj:adj,note:adj.note||""};
 }
 function labCell(x){
   if(!x)return '<td class="c-none"></td>';
   var cls=x.crews>1?'lb2':x.ot>0.01?'lbo':'lbr',ad=x.adj&&(x.adj.crew||x.adj.hrs||x.adj.crews||x.adj.note);
-  return '<td class="lbc '+cls+'" data-lbd="'+x.d+'|'+x.l+'"><b>$'+fmt(rnd(x.cost))+'</b><span>'+x.paid.toFixed(1)+' h &middot; '+x.crew+' ppl'+(x.crews>1?' &middot; 2 shifts':'')+'</span>'+(x.ot>0.01?'<span class="lbot">OT '+x.ot.toFixed(1)+' h</span>':'')+(ad?'<i class="lbadj" title="adjusted">&#9998;</i>':'')+'</td>';
+  return '<td class="lbc '+cls+'" data-lbd="'+x.d+'|'+x.l+'"><b>$'+fmt(rnd(x.cost))+'</b><span>'+x.paid.toFixed(1)+' h &middot; '+x.crew+' ppl'+(x.crews>1?' &middot; 2 shifts':'')+'</span>'+(x.ot>0.01?'<span class="lbot">OT '+x.ot.toFixed(1)+' h</span>':'')+(x.lbs>0?'<span class="lbpl">$'+(x.cost/x.lbs).toFixed(3)+'/lb</span>':'')+(ad?'<i class="lbadj" title="adjusted">&#9998;</i>':'')+'</td>';
 }
 function buildLabor(){
   var L=labSet(),wk=LB.wk||mondayOf(curDate()||opDay()),days=[0,1,2,3,4,5,6].map(function(i){return addDays(wk,i)});LB.wk=wk;
-  var h='<div class="rtop"><div><h2>Labor &amp; headcount</h2><div class="sub">Cost per line-day = people x paid hours x rate, with overtime past '+L.ot+' h at '+L.otm+'x. Over '+L.split+' h the day is split evenly between two shifts. Paid hours = first run start to last run end, minus a '+Math.round(L.lunch*60)+'-min unpaid lunch for every 4 h of run time. Tap a day to adjust it.</div></div>'+
+  var h='<div class="rtop"><div><h2>Labor &amp; headcount</h2><div class="sub">Cost per line-day = people x paid hours x rate, with overtime past '+L.ot+' h at '+L.otm+'x. Over '+L.split+' h the day is split evenly between two shifts. Paid hours = first run start to last run end, minus a '+Math.round(L.lunch*60)+'-min unpaid lunch for every 4 h of run time. Cost per pound = that labor cost / pounds scheduled (TOTAL LBS. SCHEDULED in the workbook; if a run has none, cases x the pounds per case from the run rates file). Tap a day to adjust it.</div></div>'+
     '<div class="rtools"><button class="btn ico" data-lbw="-7" title="Earlier week">&#8249;</button><b style="white-space:nowrap">Week of '+pretty(wk)+'</b><button class="btn ico" data-lbw="7" title="Later week">&#8250;</button></div></div>';
   h+='<div class="card tools lbset"><label>$ PER PERSON-HOUR<input type="number" step="0.5" data-lbs="rate" value="'+L.rate+'"></label><label>OVERTIME AFTER (H)<input type="number" step="0.5" data-lbs="ot" value="'+L.ot+'"></label><label>OVERTIME RATE (x)<input type="number" step="0.1" data-lbs="otm" value="'+L.otm+'"></label><label>TWO SHIFTS OVER (H)<input type="number" step="0.5" data-lbs="split" value="'+L.split+'"></label><label>UNPAID LUNCH (H)<input type="number" step="0.25" data-lbs="lunch" value="'+L.lunch+'"></label></div>';
-  var T={cost:0,ot:0,otC:0,hrs:0,need:0,two:0,otd:0},rows='',colT=days.map(function(){return 0});
+  var T={cost:0,ot:0,otC:0,hrs:0,need:0,two:0,otd:0,lbs:0,est:0},rows='',colT=days.map(function(){return 0}),colL=days.map(function(){return 0});
   TRACKED.forEach(function(l){var xs=days.map(function(d){return laborDay(d,l)});if(!xs.some(Boolean))return;
-    var lt=0;xs.forEach(function(x,i){if(!x)return;lt+=x.cost;colT[i]+=x.cost;T.cost+=x.cost;T.ot+=x.ot;T.otC+=x.otCost;T.hrs+=x.paid*x.crew;T.need+=x.need;if(x.crews>1)T.two++;else if(x.ot>0.01)T.otd++});
+    var lt=0;xs.forEach(function(x,i){if(!x)return;lt+=x.cost;colT[i]+=x.cost;colL[i]+=x.lbs;T.lbs+=x.lbs;T.est+=x.lbsEst;T.cost+=x.cost;T.ot+=x.ot;T.otC+=x.otCost;T.hrs+=x.paid*x.crew;T.need+=x.need;if(x.crews>1)T.two++;else if(x.ot>0.01)T.otd++});
     rows+='<tr><td class="ln" style="text-align:left"><b>'+l+'</b><div class="sub">std '+(hcLineStd(l)||'?')+' ppl</div></td>'+xs.map(labCell).join('')+'<td class="lbt"><b>$'+fmt(rnd(lt))+'</b></td></tr>'});
-  h+='<div class="kps rep">'+dmKp('LABOR COST THIS WEEK','$'+fmt(rnd(T.cost)),fmt(rnd(T.hrs))+' person-hours')+dmKp('OVERTIME','$'+fmt(rnd(T.otC)),T.ot.toFixed(1)+' crew-hours past '+L.ot+' h &middot; '+T.otd+' line-day'+(T.otd===1?'':'s'))+dmKp('TWO-SHIFT DAYS',fmt(T.two),'line-days over '+L.split+' h')+dmKp('LABOR PER CASE',T.need>0?'$'+(T.cost/T.need).toFixed(2):'&ndash;',fmt(rnd(T.need))+' cases scheduled')+'</div>';
+  h+='<div class="kps rep">'+dmKp('LABOR COST THIS WEEK','$'+fmt(rnd(T.cost)),fmt(rnd(T.hrs))+' person-hours')+dmKp('OVERTIME','$'+fmt(rnd(T.otC)),T.ot.toFixed(1)+' crew-hours past '+L.ot+' h &middot; '+T.otd+' line-day'+(T.otd===1?'':'s'))+dmKp('TWO-SHIFT DAYS',fmt(T.two),'line-days over '+L.split+' h')+dmKp('LABOR PER CASE',T.need>0?'$'+(T.cost/T.need).toFixed(2):'&ndash;',fmt(rnd(T.need))+' cases scheduled')+dmKp('LABOR PER POUND',T.lbs>0?'$'+(T.cost/T.lbs).toFixed(3):'&ndash;',fmt(rnd(T.lbs))+' lb scheduled'+(T.est?' ('+T.est+' run'+(T.est===1?'':'s')+' estimated)':''))+'</div>';
   if(!rows)h+='<div class="card note-card">No schedule for the week of '+pretty(wk)+'.</div>';
-  else h+='<div class="card tw"><table class="ov lbt2"><tr><th>LINE</th>'+days.map(function(d){return '<th>'+dayname(d)+' '+pretty(d).slice(0,5)+'</th>'}).join('')+'<th>WEEK</th></tr>'+rows+'<tr><td class="ln" style="text-align:left">TOTAL</td>'+colT.map(function(c){return '<td><b style="display:inline">'+(c?'$'+fmt(rnd(c)):'')+'</b></td>'}).join('')+'<td class="lbt"><b>$'+fmt(rnd(T.cost))+'</b></td></tr></table></div>'+
+  else h+='<div class="card tw"><table class="ov lbt2"><tr><th>LINE</th>'+days.map(function(d){return '<th>'+dayname(d)+' '+pretty(d).slice(0,5)+'</th>'}).join('')+'<th>WEEK</th></tr>'+rows+'<tr><td class="ln" style="text-align:left">TOTAL</td>'+colT.map(function(c,i){return '<td><b style="display:block">'+(c?'$'+fmt(rnd(c)):'')+'</b>'+(c&&colL[i]>0?'<span class="lbpl">$'+(c/colL[i]).toFixed(3)+'/lb</span>':'')+'</td>'}).join('')+'<td class="lbt"><b style="display:block">$'+fmt(rnd(T.cost))+'</b>'+(T.lbs>0?'<span class="lbpl">$'+(T.cost/T.lbs).toFixed(3)+'/lb</span>':'')+'</td></tr></table></div>'+
     '<div class="leg" style="margin:8px 2px"><span class="lbr">Regular (8 h or less)</span><span class="lbo">Overtime (over '+L.ot+' h)</span><span class="lb2">Two shifts (over '+L.split+' h)</span><span style="background:#fff;border:1px solid var(--line)">&#9998; adjusted by hand</span></div>';
   // headcount standards
   h+='<details class="hu" style="margin-top:12px"'+(LB.std?' open':'')+' id="lbStd"><summary>Headcount standards by line and product</summary><div class="sub" style="margin:4px 0 8px">The line standard is used when a product has no headcount. A day is staffed for the largest headcount among that day\'s products (people stay for the whole day). Defaults come from the run rates file; type to change them for everyone.</div>';
@@ -1468,7 +1470,7 @@ function labDialog(d,l){
   modal('<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>'+l+' &middot; '+dayname(d)+' '+pretty(d)+'</h3><button class="btn" data-close="1">Close</button></div>'+
     '<div class="sub" style="margin:4px 0 10px">Schedule: '+x.span.toFixed(2)+' h from first start to last end, '+x.runH.toFixed(2)+' h of run time, '+x.lunches+' unpaid lunch'+(x.lunches===1?'':'es')+'. Crew from '+(x.why==="line standard"?'the line standard':'product '+esc(x.why))+'.</div>'+
     '<div class="bf" style="padding:0"><label>PEOPLE ON THE LINE<input type="number" min="0" data-lba="crew" value="'+(a.crew||'')+'" placeholder="'+(x.adj.crew?'':x.crew)+'"></label><label>PAID HOURS (WHOLE DAY)<input type="number" step="0.25" min="0" data-lba="hrs" value="'+(a.hrs||'')+'" placeholder="'+(a.hrs?'':x.paid.toFixed(2))+'"></label><label>SHIFTS<select data-lba="crews"><option value="">Auto ('+(x.paid>L.split?2:1)+')</option><option value="1"'+(a.crews==1?' selected':'')+'>1</option><option value="2"'+(a.crews==2?' selected':'')+'>2</option><option value="3"'+(a.crews==3?' selected':'')+'>3</option></select></label><label style="grid-column:1/-1">NOTE<input data-lba="note" value="'+esc(a.note||'')+'" placeholder="why it was adjusted"></label></div>'+
-    '<div class="card" style="padding:10px 12px;margin-top:10px"><b>$'+fmt(rnd(x.cost))+'</b> = '+x.crews+' shift'+(x.crews>1?'s':'')+' x '+x.crew+' people x ('+Math.min(L.ot,x.per).toFixed(2)+' h x $'+L.rate+(x.per>L.ot?' + '+(x.per-L.ot).toFixed(2)+' h x $'+L.rate+' x '+L.otm:'')+')<div class="sub">'+(x.need?'$'+(x.cost/x.need).toFixed(2)+' per case scheduled':'')+'</div></div>'+
+    '<div class="card" style="padding:10px 12px;margin-top:10px"><b>$'+fmt(rnd(x.cost))+'</b> = '+x.crews+' shift'+(x.crews>1?'s':'')+' x '+x.crew+' people x ('+Math.min(L.ot,x.per).toFixed(2)+' h x $'+L.rate+(x.per>L.ot?' + '+(x.per-L.ot).toFixed(2)+' h x $'+L.rate+' x '+L.otm:'')+')<div class="sub">'+(x.need?'$'+(x.cost/x.need).toFixed(2)+' per case scheduled':'')+(x.lbs>0?' &middot; $'+(x.cost/x.lbs).toFixed(3)+' per lb ('+fmt(rnd(x.lbs))+' lb scheduled'+(x.lbsEst?', '+x.lbsEst+' run'+(x.lbsEst===1?'':'s')+' estimated from the run rates file':'')+')':'')+'</div></div>'+
     '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" data-lbsave="'+d+'|'+l+'">Save</button><button class="btn" data-lbclr="'+d+'|'+l+'">Back to the schedule</button></div>');
 }
 var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+SP.line+"|"+LB.wk+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
