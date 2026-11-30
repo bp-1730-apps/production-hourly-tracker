@@ -434,7 +434,9 @@ function dayWb(line,date){var t=0;allRunsOf(line,date).forEach(function(r){if(r.
 function dayWbNeed(line,date){var t=0;allRunsOf(line,date).forEach(function(r){if(r.made>0)t+=r.need});return t}   // cases scheduled on the runs that have a CASES MFG. entry
 function runHrs(r){return r.hrs>0?r.hrs:(r.std>0?r.need/r.std:0)}
 function lineHrs(line,date){var t=0;allRunsOf(line,date).forEach(function(r){t+=runHrs(r)});return t}
-function save(){try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}}
+var DV=0,saveT=null;   // DV = data version: bumps on every change so cached calculations know to redo themselves
+function saveNow(){clearTimeout(saveT);saveT=null;try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}}
+function save(){DV++;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}   // write to this device at most every 0.4 s, not on every keystroke
 function load(){
   var d=null;
   try{d=JSON.parse(localStorage.getItem(STORE)||"null")}catch(e){}
@@ -720,7 +722,7 @@ function untimedMetrics(date,line){
   return {sched:sched,hrs:lineHrs(line,date),made:made,hw:0,ok:0,okN:0,ea:0,et:0,runs:all.length,has:made>0,untimed:1,wb:wb>0?1:0,schedW:wb>0?dayWbNeed(line,date):0,missing:mm.missing};
 }
 function applyAll(){
-  MISSING={};STATS={};buildIdx();
+  DV++;MISSING={};STATS={};buildIdx();
   var set={},c=curDate();
   Object.keys(S.plans).concat(Object.keys(RECENT)).forEach(function(d){set[d]=1});
   if(c&&allDates().indexOf(c)>=0)set[c]=1;
@@ -758,7 +760,7 @@ async function pullAll(force){
     Object.keys(s.plans||{}).forEach(function(d){if(!REMOTE[d])nd++;REMOTE[d]=s.plans[d];RECENT[d]=1});
     if(nd||!curDate())fillDates(curDate());
   }catch(e){schedErr=(e&&e.message)||String(e)}
-  save();applyAll();pulling=false;render();
+  save();applyAll();pulling=false;softRender();
 }
 
 
@@ -1019,7 +1021,7 @@ async function syncPull(){
   try{
     var off=0,maxT=SYNC.last;
     for(;;){
-      var u=SYNC.url+"/rest/v1/entries?select=k,v,deleted,updated_at&order=updated_at.asc,k.asc&limit=1000&offset="+off+(SYNC.last?"&updated_at=gt."+encodeURIComponent(SYNC.last):"");
+      var u=SYNC.url+"/rest/v1/entries?select=k,v,deleted,updated_at&order=updated_at.asc,k.asc&limit=1000&offset="+off+(SYNC.last?"&updated_at=gte."+encodeURIComponent(SYNC.last):"");
       var r=await fetch(u,{headers:sHead()});if(!r.ok)throw new Error("HTTP "+r.status);
       var rows=await r.json();
       rows.forEach(function(x){if(applyRemote(x))changed=true;if(x.updated_at>maxT)maxT=x.updated_at});
@@ -1028,7 +1030,7 @@ async function syncPull(){
     SYNC.last=maxT;S.syncLast=maxT;SYNC.err="";SYNC.at=new Date();
   }catch(e){SYNC.err="could not read: "+((e&&e.message)||e)}
   SYNC.busy=false;
-  if(changed){save();fillDates(curDate());applyAll();var a=document.activeElement;if(a&&a.tagName==="INPUT"&&a.dataset&&a.dataset.k)later(1500);else render()}
+  if(changed){save();fillDates(curDate());applyAll();softRender()}
   else statusLabel();
 }
 function sharePlans(){var n=0;Object.keys(S.plans).forEach(function(d){Object.keys(S.plans[d]).forEach(function(l){syncPush("p",d+"|"+l,S.plans[d][l]);n++})});return n}
@@ -1051,7 +1053,7 @@ async function syncInit(){
   }
   if(!S.planMig){sharePlans();S.planMig=1;save()}              // schedules loaded here before sharing existed
   setTimeout(function(){pullAll()},800);
-  await syncPull();setInterval(syncPull,15000);
+  await syncPull();setInterval(function(){if(!document.hidden)syncPull()},10000);   // shared entries every 10 s while on screen
 }
 
 // ---------- drawing
@@ -1203,9 +1205,10 @@ var MEAS={cases:["Cases scheduled",function(x){return x.need}],made:["Cases made
 var PRESETS=[["Changeover %","co","runs",1],["Cases per run","cases","runs",0],["Cases per run hour","cases","hrs",0],["Attainment % (made / scheduled)","made","madeNeed",1],["Utilization % (run hours / capacity)","hrs","cap",1],["Cases per changeover","cases","co",0],["Products run","prods","",0],["Run hours","hrs","",0],["Cases scheduled","cases","",0],["Cases made","made","",0]];
 var SCOL=["#2f6fb0","#d9892f","#3a9d6a","#8a5cc7","#c94b5b","#2aa1a8","#9a7b2c","#5b6b82"];
 function dmFacts(){
+  if(dmFacts.dv===DV&&dmFacts.v)return dmFacts.v;dmFacts.dv=DV;
   var f=[];allDates().slice().sort().forEach(function(d){TRACKED.forEach(function(l){
     allRunsOf(l,d).filter(function(r){return r.need>0}).forEach(function(r,i){f.push({d:d,l:l,k:k6(r.item)||String(r.item),name:r.name||"",need:r.need,made:r.made>0?r.made:0,hrs:runHrs(r),first:i===0})})})});
-  return f;
+  dmFacts.v=f;return f;
 }
 function perKey(d,by){if(by==="d")return d;if(by==="m")return d.slice(0,7);if(by==="q")return d.slice(0,4)+"-Q"+Math.ceil(+d.slice(5,7)/3);return mondayOf(d)}
 function perNext(p,by){if(by==="d")return addDays(p,1);if(by==="w")return addDays(p,7);if(by==="m"){var y=+p.slice(0,4),m=+p.slice(5,7)+1;if(m>12){m=1;y++}return y+"-"+pad(m)}var yy=+p.slice(0,4),q=+p.slice(6)+1;if(q>4){q=1;yy++}return yy+"-Q"+q}
@@ -1510,8 +1513,9 @@ function tVal(a,k){if(!a)return null;switch(k){
   case "spd":return a.sd>0?100*a.sn/a.sd:null;case "off":return a.sr?100*a.off/a.sr:null}return null}
 function tFmt(k,v){if(v==null)return "&ndash;";var t=TMAP[k][2];if(t==="p")return v.toFixed(1)+"%";if(t==="$")return "$"+fmt(rnd(v));if(t==="$2")return "$"+v.toFixed(2);if(t==="$3")return "$"+v.toFixed(3);if(t==="n1")return v>=100?fmt(rnd(v)):v.toFixed(1);return fmt(rnd(v))}
 function tLineDays(){   // one record per line-day with everything the trends and the export need
+  if(tLineDays.dv===DV&&tLineDays.v)return tLineDays.v;tLineDays.dv=DV;
   var o=[];allDates().slice().sort().forEach(function(d){TRACKED.forEach(function(l){var rs=allRunsOf(l,d).filter(function(r){return r.need>0});if(!rs.length)return;
-    var x=laborDay(d,l)||{};o.push({d:d,l:l,rs:rs,lab:x})})});return o;
+    var x=laborDay(d,l)||{};o.push({d:d,l:l,rs:rs,lab:x})})});tLineDays.v=o;return o;
 }
 function tData(LD,by,line){
   var acc={},has={};
@@ -1593,6 +1597,16 @@ async function exportAll(){
   var L=labSet();add("Settings",[["Setting","Value"],["$ per person-hour",L.rate],["Overtime after (h)",L.ot],["Overtime rate (x)",L.otm],["Two shifts over (h)",L.split],["Unpaid lunch per 4 h of run time (h)",L.lunch],["Capacity hours per line-day",capH()],["Exported",new Date().toLocaleString()]]);
   XLSX.writeFile(wb,"Plant1730_schedule_data_"+opDay()+".xlsx");toast("Excel file downloaded");
 }
+var pendR=false;
+// background refreshes (sync, L2L, timers) never redraw under someone's fingers: they wait until typing stops or the dialog closes
+function busyUI(){var a=document.activeElement;return !!(($("modal")||{}).innerHTML||a&&(a.tagName==="TEXTAREA"||a.tagName==="SELECT"||a.tagName==="INPUT"&&!/^(checkbox|radio|button)$/.test(a.type))&&a.closest&&a.closest("#main,#panel"))}
+function softRender(){if(busyUI()){pendR=true;return}render()}
+document.addEventListener("focusout",function(){if(pendR)setTimeout(function(){if(pendR&&!busyUI())render()},250)});
+function uiState(m){var o={d:[],s:[]};m.querySelectorAll("details").forEach(function(x,i){o.d.push((x.querySelector("summary")||{}).textContent+"|"+x.open)});
+  m.querySelectorAll(".cols,.tw,.pwrap,.rtabs,.seg,.jump").forEach(function(x,i){o.s.push(x.scrollLeft)});return o}
+function uiRestore(m,o){var ds=m.querySelectorAll("details"),open={};o.d.forEach(function(s){var p=s.lastIndexOf("|");open[s.slice(0,p)]=s.slice(p+1)==="true"});
+  ds.forEach(function(x){var k=(x.querySelector("summary")||{}).textContent;if(k in open)x.open=open[k]});
+  m.querySelectorAll(".cols,.tw,.pwrap,.rtabs,.seg,.jump").forEach(function(x,i){if(o.s[i])x.scrollLeft=o.s[i]})}
 var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+SP.line+"|"+LB.wk+"|"+TX.m+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
 function render(){
   rT=null;
@@ -1611,7 +1625,8 @@ function render(){
   else if(tab==="Board")h=buildBoard(date);
   else if(tab==="Full schedule")h=buildFull(date);
   else h=buildBoard(date);
-  var same=h===LAST.m;if(!same){var sy=window.scrollY,fresh0=sigNow()!==lastSig;$("main").innerHTML=h;LAST.m=h;if(!fresh0&&Math.abs(window.scrollY-sy)>1)window.scrollTo(0,sy)}
+  var same=h===LAST.m;if(!same){var sy=window.scrollY,fresh0=sigNow()!==lastSig,mn=$("main"),keep=fresh0?null:uiState(mn);mn.innerHTML=h;LAST.m=h;if(keep)uiRestore(mn,keep);if(!fresh0&&Math.abs(window.scrollY-sy)>1)window.scrollTo(0,sy)}
+  pendR=false;
   statusLabel();if(!same){polish();document.querySelectorAll('.pwrap').forEach(function(w){w.scrollLeft=w.scrollWidth})}
   if(fk){var e=document.querySelector('[data-k="'+fk+'"]');if(e){e.focus();try{e.setSelectionRange(fpos,fpos)}catch(x){}}}
 }
@@ -2230,9 +2245,18 @@ netState();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 
 load();$("cap").value=S.capH||20;$("useL2L").checked=!!S.useL2L;TR.to=opDay();TR.from=TR.to.slice(0,4)+"-01-01";fillDates();applyAll();render();
-setTimeout(syncInit,300);getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(pullAll,120000);
-setInterval(function(){var a=document.activeElement;if(!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))&&!$("modal").innerHTML)render()},30000);
-window.__T={tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+setTimeout(syncInit,300);
+var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.now();try{syncPull()}catch(e){}pullAll();checkVersion()}
+document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
+window.addEventListener("focus",wake);window.addEventListener("pagehide",saveNow);
+// new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
+var BUILD="20261130-110417",verT=0;
+async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
+  if(m&&m[1]!==BUILD&&m[1]!=="20261130-110417"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
+document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
+setInterval(function(){if(!document.hidden)softRender()},30000);
+window.__T={softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
