@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Hourly Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#3f5270">
+<meta name="theme-color" content="#eaf0f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hourly Tracker">
@@ -182,7 +182,7 @@ table.shl td{vertical-align:top;text-align:left;padding:6px 8px;min-width:130px}
 
 /* ===== frosted glass skin ===== */
 :root{--glass:rgba(255,255,255,.58);--glass2:rgba(255,255,255,.4);--gb:rgba(255,255,255,.75);--sh:0 8px 30px rgba(31,55,96,.10),0 1px 2px rgba(31,55,96,.06);--r:16px;--ease:cubic-bezier(.22,.8,.3,1)}
-html{background:radial-gradient(900px 600px at 8% -5%,#cfe0fa 0,transparent 60%),radial-gradient(800px 600px at 100% 10%,#e1d7f7 0,transparent 55%),radial-gradient(900px 700px at 50% 110%,#cdeee6 0,transparent 60%),#eaf0f8;background-color:#eaf0f8}
+html{background:radial-gradient(900px 600px at 8% -5%,#cfe0fa 0,transparent 60%),radial-gradient(700px 500px at 70% -10%,#e4dcf6 0,transparent 55%),radial-gradient(900px 700px at 50% 110%,#cdeee6 0,transparent 60%),#eaf0f8;background-color:#eaf0f8}
 body{background:transparent;background-attachment:fixed;min-height:100vh;-webkit-tap-highlight-color:transparent}
 .top{background:rgba(22,38,58,.72);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border-bottom:1px solid rgba(255,255,255,.12);box-shadow:0 4px 24px rgba(15,30,55,.18)}
 #panel{background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--gb);border-radius:var(--r);margin:10px 14px 0;box-shadow:var(--sh);animation:pop .25s var(--ease)}
@@ -362,6 +362,17 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 .tcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--gb);background:rgba(255,255,255,.7);box-shadow:var(--sh);transition:transform .15s var(--ease),box-shadow .2s;color:var(--text)}
 .tcard .lab{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em}.tcard b{font-size:21px;color:var(--ink)}.tcard svg{margin-top:2px}
 .tcard.on{outline:2px solid var(--accent);background:rgba(230,240,251,.9)}@media(hover:hover){.tcard:hover{transform:translateY(-2px)}}
+.lblb{display:block;font-size:11px;color:var(--ink)!important;font-weight:600}
+
+/* light frosted header: the page edge matches the strip iOS keeps for the side status bar, so no visible bar */
+.top{background:rgba(234,240,248,.82)!important;color:var(--ink);border-bottom:1px solid rgba(22,38,58,.08);box-shadow:0 2px 14px rgba(31,55,96,.08)}
+.top h1{color:var(--ink)}
+.top .day button,.top .btn.ico{background:rgba(22,38,58,.07)!important;color:var(--ink)!important}
+.top .day button:hover,.top .btn.ico:hover{background:rgba(22,38,58,.14)!important}
+.top .day select{border:1px solid rgba(22,38,58,.12)}
+.stat,.stat.l2l{background:rgba(22,38,58,.06);color:var(--ink);border:1px solid rgba(22,38,58,.1)}
+.qs input{background:rgba(22,38,58,.07);color:var(--ink)}.qs input::placeholder{color:#6a7889}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.top{background:#eaf0f8!important}}
 </style>
 </head>
 <body>
@@ -608,7 +619,8 @@ function lineStatus(line,date,t){
   var nums={act:actC,exp:expC,thru:hr(res.hours[Math.max(0,tE)].hs)+"-"+hr(res.hours[Math.max(0,tE)].he),exp_now:null,part:null,hour_exp:null,hour_label:""};
   var bn="",tmin=lineDev(res,tE>=0?res.hours[tE].he:DAY0,past);
   var mins=rnd(Math.abs(tmin)),tm=mins>=60?Math.floor(mins/60)+" hr "+(mins%60)+" min":mins+" min",cls,head,mt;
-  if(diff>=0){cls="ahead";head="AHEAD +"+fmt(rnd(diff))+" cases";mt=mins>=1?"about "+tm+" ahead":""}
+  if(expC<0.5&&actC<0.5){cls="none";head="Nothing due yet";mt=runs.length?"first run at "+clock(runs[0].s):""}
+  else if(diff>=0){cls="ahead";head="AHEAD +"+fmt(rnd(diff))+" cases";mt=mins>=1?"about "+tm+" ahead":""}
   else if(-diff<=tol){cls="on";head="ON TARGET ("+fmt(rnd(diff))+" cases, within "+rnd((1-t)*100)+"%)";mt=""}
   else{cls="behind";head="BEHIND "+fmt(rnd(diff))+" cases";mt=mins>=1?"about "+tm+" behind"+bn:""}
   if(overdue.length)info.push(["w","Actual not entered for: "+overdue.join(", ")+". Those hours count as 0 until entered."]);
@@ -1195,9 +1207,9 @@ function dmFacts(){
     allRunsOf(l,d).filter(function(r){return r.need>0}).forEach(function(r,i){f.push({d:d,l:l,k:k6(r.item)||String(r.item),name:r.name||"",need:r.need,made:r.made>0?r.made:0,hrs:runHrs(r),first:i===0})})})});
   return f;
 }
-function perKey(d,by){if(by==="m")return d.slice(0,7);if(by==="q")return d.slice(0,4)+"-Q"+Math.ceil(+d.slice(5,7)/3);return mondayOf(d)}
-function perNext(p,by){if(by==="w")return addDays(p,7);if(by==="m"){var y=+p.slice(0,4),m=+p.slice(5,7)+1;if(m>12){m=1;y++}return y+"-"+pad(m)}var yy=+p.slice(0,4),q=+p.slice(6)+1;if(q>4){q=1;yy++}return yy+"-Q"+q}
-function perLab(p,by,long){if(by==="m"){return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+p.slice(5,7)-1]+" "+p.slice(2,4)}if(by==="q")return p.slice(2,4)+" "+p.slice(5);return pretty(p).slice(0,5)+(long?"/"+p.slice(2,4):"")}
+function perKey(d,by){if(by==="d")return d;if(by==="m")return d.slice(0,7);if(by==="q")return d.slice(0,4)+"-Q"+Math.ceil(+d.slice(5,7)/3);return mondayOf(d)}
+function perNext(p,by){if(by==="d")return addDays(p,1);if(by==="w")return addDays(p,7);if(by==="m"){var y=+p.slice(0,4),m=+p.slice(5,7)+1;if(m>12){m=1;y++}return y+"-"+pad(m)}var yy=+p.slice(0,4),q=+p.slice(6)+1;if(q>4){q=1;yy++}return yy+"-Q"+q}
+function perLab(p,by,long){if(by==="d")return pretty(p).slice(0,5)+(long?" "+dayname(p):"");if(by==="m"){return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+p.slice(5,7)-1]+" "+p.slice(2,4)}if(by==="q")return p.slice(2,4)+" "+p.slice(5);return pretty(p).slice(0,5)+(long?"/"+p.slice(2,4):"")}
 function evalMetric(b,F,L){
   var line=b.line==="tab"?L:b.line,q=(b.prod||"").trim().toLowerCase(),by=b.by||"w";
   var f=F.filter(function(x){return line==="ALL"||x.l===line}),has={};f.forEach(function(x){has[perKey(x.d,by)]=1});
@@ -1448,7 +1460,7 @@ function laborDay(d,l){
 function labCell(x){
   if(!x)return '<td class="c-none"></td>';
   var cls=x.crews>1?'lb2':x.ot>0.01?'lbo':'lbr',ad=x.adj&&(x.adj.crew||x.adj.hrs||x.adj.crews||x.adj.note);
-  return '<td class="lbc '+cls+'" data-lbd="'+x.d+'|'+x.l+'"><b>$'+fmt(rnd(x.cost))+'</b><span>'+x.paid.toFixed(1)+' h &middot; '+x.crew+' ppl'+(x.crews>1?' &middot; 2 shifts':'')+'</span>'+(x.ot>0.01?'<span class="lbot">OT '+x.ot.toFixed(1)+' h</span>':'')+(x.lbs>0?'<span class="lbpl">$'+(x.cost/x.lbs).toFixed(3)+'/lb</span>':'')+(ad?'<i class="lbadj" title="adjusted">&#9998;</i>':'')+'</td>';
+  return '<td class="lbc '+cls+'" data-lbd="'+x.d+'|'+x.l+'"><b>$'+fmt(rnd(x.cost))+'</b><span>'+x.paid.toFixed(1)+' h &middot; '+x.crew+' ppl'+(x.crews>1?' &middot; 2 shifts':'')+'</span>'+(x.ot>0.01?'<span class="lbot">OT '+x.ot.toFixed(1)+' h</span>':'')+(x.lbs>0?'<span class="lblb">'+fmt(rnd(x.lbs))+' lb</span><span class="lbpl">$'+(x.cost/x.lbs).toFixed(3)+'/lb</span>':'')+(ad?'<i class="lbadj" title="adjusted">&#9998;</i>':'')+'</td>';
 }
 function buildLabor(){
   var L=labSet(),wk=LB.wk||mondayOf(curDate()||opDay()),days=[0,1,2,3,4,5,6].map(function(i){return addDays(wk,i)});LB.wk=wk;
@@ -1458,10 +1470,10 @@ function buildLabor(){
   var T={cost:0,ot:0,otC:0,hrs:0,need:0,two:0,otd:0,lbs:0,est:0},rows='',colT=days.map(function(){return 0}),colL=days.map(function(){return 0});
   TRACKED.forEach(function(l){var xs=days.map(function(d){return laborDay(d,l)});if(!xs.some(Boolean))return;
     var lt=0;xs.forEach(function(x,i){if(!x)return;lt+=x.cost;colT[i]+=x.cost;colL[i]+=x.lbs;T.lbs+=x.lbs;T.est+=x.lbsEst;T.cost+=x.cost;T.ot+=x.ot;T.otC+=x.otCost;T.hrs+=x.paid*x.crew;T.need+=x.need;if(x.crews>1)T.two++;else if(x.ot>0.01)T.otd++});
-    rows+='<tr><td class="ln" style="text-align:left"><b>'+l+'</b><div class="sub">std '+(hcLineStd(l)||'?')+' ppl</div></td>'+xs.map(labCell).join('')+'<td class="lbt"><b>$'+fmt(rnd(lt))+'</b></td></tr>'});
+    var llb=xs.reduce(function(s,x){return s+(x?x.lbs:0)},0);rows+='<tr><td class="ln" style="text-align:left"><b>'+l+'</b><div class="sub">std '+(hcLineStd(l)||'?')+' ppl</div></td>'+xs.map(labCell).join('')+'<td class="lbt"><b style="display:block">$'+fmt(rnd(lt))+'</b>'+(llb>0?'<span class="lblb">'+fmt(rnd(llb))+' lb</span><span class="lbpl">$'+(lt/llb).toFixed(3)+'/lb</span>':'')+'</td></tr>'});
   h+='<div class="kps rep">'+dmKp('LABOR COST THIS WEEK','$'+fmt(rnd(T.cost)),fmt(rnd(T.hrs))+' person-hours')+dmKp('OVERTIME','$'+fmt(rnd(T.otC)),T.ot.toFixed(1)+' crew-hours past '+L.ot+' h &middot; '+T.otd+' line-day'+(T.otd===1?'':'s'))+dmKp('TWO-SHIFT DAYS',fmt(T.two),'line-days over '+L.split+' h')+dmKp('LABOR PER CASE',T.need>0?'$'+(T.cost/T.need).toFixed(2):'&ndash;',fmt(rnd(T.need))+' cases scheduled')+dmKp('LABOR PER POUND',T.lbs>0?'$'+(T.cost/T.lbs).toFixed(3):'&ndash;',fmt(rnd(T.lbs))+' lb scheduled'+(T.est?' ('+T.est+' run'+(T.est===1?'':'s')+' estimated)':''))+'</div>';
   if(!rows)h+='<div class="card note-card">No schedule for the week of '+pretty(wk)+'.</div>';
-  else h+='<div class="card tw"><table class="ov lbt2"><tr><th>LINE</th>'+days.map(function(d){return '<th>'+dayname(d)+' '+pretty(d).slice(0,5)+'</th>'}).join('')+'<th>WEEK</th></tr>'+rows+'<tr><td class="ln" style="text-align:left">TOTAL</td>'+colT.map(function(c,i){return '<td><b style="display:block">'+(c?'$'+fmt(rnd(c)):'')+'</b>'+(c&&colL[i]>0?'<span class="lbpl">$'+(c/colL[i]).toFixed(3)+'/lb</span>':'')+'</td>'}).join('')+'<td class="lbt"><b style="display:block">$'+fmt(rnd(T.cost))+'</b>'+(T.lbs>0?'<span class="lbpl">$'+(T.cost/T.lbs).toFixed(3)+'/lb</span>':'')+'</td></tr></table></div>'+
+  else h+='<div class="card tw"><table class="ov lbt2"><tr><th>LINE</th>'+days.map(function(d){return '<th>'+dayname(d)+' '+pretty(d).slice(0,5)+'</th>'}).join('')+'<th>WEEK</th></tr>'+rows+'<tr><td class="ln" style="text-align:left">TOTAL</td>'+colT.map(function(c,i){return '<td><b style="display:block">'+(c?'$'+fmt(rnd(c)):'')+'</b>'+(c&&colL[i]>0?'<span class="lblb">'+fmt(rnd(colL[i]))+' lb</span><span class="lbpl">$'+(c/colL[i]).toFixed(3)+'/lb</span>':'')+'</td>'}).join('')+'<td class="lbt"><b style="display:block">$'+fmt(rnd(T.cost))+'</b>'+(T.lbs>0?'<span class="lblb">'+fmt(rnd(T.lbs))+' lb</span><span class="lbpl">$'+(T.cost/T.lbs).toFixed(3)+'/lb</span>':'')+'</td></tr></table></div>'+
     '<div class="leg" style="margin:8px 2px"><span class="lbr">Regular (8 h or less)</span><span class="lbo">Overtime (over '+L.ot+' h)</span><span class="lb2">Two shifts (over '+L.split+' h)</span><span style="background:#fff;border:1px solid var(--line)">&#9998; adjusted by hand</span></div>';
   // headcount standards
   h+='<details class="hu" style="margin-top:12px"'+(LB.std?' open':'')+' id="lbStd"><summary>Headcount standards by line and product</summary><div class="sub" style="margin:4px 0 8px">The line standard is used when a product has no headcount. A day is staffed for the largest headcount among that day\'s products (people stay for the whole day). Defaults come from the run rates file; type to change them for everyone.</div>';
@@ -1512,20 +1524,20 @@ function tData(LD,by,line){
     if(x.cost!=null){a.labor+=x.cost;a.otc+=x.otCost;a.oth+=x.ot;a.pph+=x.paid*x.crew;if(x.crews>1)a.two++}});
   var ks=Object.keys(acc).sort();if(!ks.length)return {per:[],acc:{},by:by,cur:perKey(opDay(),by)};
   var per=[],q=ks[0];while(q<=ks[ks.length-1]){per.push(q);q=perNext(q,by)}
-  var n=TX.range==="all"?per.length:Math.max(1,Math.round(+TX.range/(by==="w"?1:by==="m"?4.345:13.04)));
+  var n=TX.range==="all"?per.length:Math.max(1,Math.round(+TX.range*(by==="d"?7:1)/(by==="w"||by==="d"?1:by==="m"?4.345:13.04)));
   return {per:per.slice(-n),acc:acc,by:by,cur:perKey(opDay(),by)};
 }
 function tCard(T,k){
   var m=TMAP[k],vals=T.per.map(function(p){return p<T.cur?tVal(T.acc[p],k):null}),fin=vals.filter(function(v){return v!=null}),last=fin.length?fin[fin.length-1]:null,prev=fin.length>1?fin[fin.length-2]:null,isP=m[2]==="p";
   var ch=last!=null&&prev!=null?(isP?(last-prev).toFixed(1)+" pts":(prev?((last-prev)/Math.abs(prev)*100).toFixed(0)+"%":"")):"";
-  return '<button class="tcard'+(TX.m===k?' on':'')+'" data-txm="'+k+'"><span class="lab">'+esc(m[1]).toUpperCase()+'</span><b>'+tFmt(k,last)+'</b><span class="sub">'+(ch?(ch.charAt(0)==="-"?"":"+")+ch+' vs the '+({w:"week",m:"month",q:"quarter"}[T.by])+' before':'&nbsp;')+'</span>'+(fin.length>1?dmSpark(fin):'')+'</button>';
+  return '<button class="tcard'+(TX.m===k?' on':'')+'" data-txm="'+k+'"><span class="lab">'+esc(m[1]).toUpperCase()+'</span><b>'+tFmt(k,last)+'</b><span class="sub">'+(ch?(ch.charAt(0)==="-"?"":"+")+ch+' vs the '+({d:"day",w:"week",m:"month",q:"quarter"}[T.by])+' before':'&nbsp;')+'</span>'+(fin.length>1?dmSpark(fin):'')+'</button>';
 }
 function buildTrends2(){
-  var LD=tLineDays(),T=tData(LD,TX.by,TX.line),lab={w:"week",m:"month",q:"quarter"}[TX.by];
+  var LD=tLineDays(),T=tData(LD,TX.by,TX.line),lab={d:"day",w:"week",m:"month",q:"quarter"}[TX.by];
   var opt=function(o,v){return o.map(function(x){return '<option value="'+x[0]+'"'+(String(v)===String(x[0])?' selected':'')+'>'+x[1]+'</option>'}).join('')};
   var h='<div class="rtop"><div><h2>Trends</h2><div class="sub">Every metric here comes from all the weekly schedules uploaded so far ('+(LD.length?pretty(LD[0].d)+' to '+pretty(LD[LD.length-1].d):'none yet')+', '+fmt(LD.length)+' line-days), plus the run rates and labor settings. The current '+lab+' is not finished, so it is drawn faded and left out of the trend lines.</div></div>'+
     '<div class="rtools"><button class="btn pri" data-txx="1">Download everything (.xlsx)</button></div></div>';
-  h+='<div class="card tools"><label>LINE<select id="txLine">'+opt([["ALL","All lines"]].concat(TRACKED.map(function(l){return [l,l]})),TX.line)+'</select></label><label>GROUP BY<select id="txBy">'+opt([["w","Week"],["m","Month"],["q","Quarter"]],TX.by)+'</select></label><label>RANGE<select id="txRange">'+opt([["all","All time"],["52","Last 52 weeks"],["26","Last 26 weeks"],["13","Last 13 weeks"]],TX.range)+'</select></label></div>';
+  h+='<div class="card tools"><label>LINE<select id="txLine">'+opt([["ALL","All lines"]].concat(TRACKED.map(function(l){return [l,l]})),TX.line)+'</select></label><label>GROUP BY<select id="txBy">'+opt([["d","Day"],["w","Week"],["m","Month"],["q","Quarter"]],TX.by)+'</select></label><label>RANGE<select id="txRange">'+opt([["all","All time"],["52","Last 52 weeks"],["26","Last 26 weeks"],["13","Last 13 weeks"]],TX.range)+'</select></label></div>';
   if(!T.per.length)return h+'<div class="card note-card">No schedule history loaded yet.</div>';
   TMET.forEach(function(g){h+='<div class="tgrp"><div class="tgh">'+g[0]+'</div><div class="tcards">'+g[1].map(function(m){return tCard(T,m[0])}).join('')+'</div></div>'});
   // detail of the chosen metric
