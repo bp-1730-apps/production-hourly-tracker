@@ -356,6 +356,12 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 .hcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px 14px;margin-top:8px}.hcg label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}.hcg label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hcin{width:70px;padding:5px 6px;border:1px solid rgba(255,255,255,.9);border-radius:8px;background:rgba(255,255,255,.8);text-align:center;font-size:15px}
 .lbpl{display:block;font-size:11px;color:#2f6fb0!important;font-weight:600}
+/* trends 2 */
+.tgrp{margin:6px 0 12px}.tgh{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.05em;margin:0 2px 6px;text-transform:uppercase}
+.tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.tcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--gb);background:rgba(255,255,255,.7);box-shadow:var(--sh);transition:transform .15s var(--ease),box-shadow .2s;color:var(--text)}
+.tcard .lab{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em}.tcard b{font-size:21px;color:var(--ink)}.tcard svg{margin-top:2px}
+.tcard.on{outline:2px solid var(--accent);background:rgba(230,240,251,.9)}@media(hover:hover){.tcard:hover{transform:translateY(-2px)}}
 </style>
 </head>
 <body>
@@ -1209,7 +1215,7 @@ function evalMetric(b,F,L){
     if(!b.den)return N;var Dn=a?(b.den==="prods"?Object.keys(a.s2||{}).length:a.d):0;return Dn>0?N/Dn*(b.pct?100:1):null})}});
   return {per:per,ser:ser,by:by,cur:perKey(opDay(),by)};
 }
-function fmtV(v,b){if(v==null)return "&ndash;";if(b.pct)return v.toFixed(1)+"%";return Math.abs(v)>=100?fmt(rnd(v)):v.toFixed(Math.abs(v)>=10?1:2)}
+function fmtV(v,b){if(v==null)return "&ndash;";if(b.fmt)return b.fmt(v);if(b.pct)return v.toFixed(1)+"%";return Math.abs(v)>=100?fmt(rnd(v)):v.toFixed(Math.abs(v)>=10?1:2)}
 function xChart(R,b){
   var W=1000,H=190,L=58,B=30,T=14,Rr=10,n=R.per.length;if(!n)return '<div class="sub">No data in this range.</div>';
   var all=[];R.ser.forEach(function(s){s.vals.forEach(function(v){if(v!=null)all.push(v)})});var mx=Math.max.apply(null,all.concat([b.pct?10:1]));
@@ -1473,7 +1479,109 @@ function labDialog(d,l){
     '<div class="card" style="padding:10px 12px;margin-top:10px"><b>$'+fmt(rnd(x.cost))+'</b> = '+x.crews+' shift'+(x.crews>1?'s':'')+' x '+x.crew+' people x ('+Math.min(L.ot,x.per).toFixed(2)+' h x $'+L.rate+(x.per>L.ot?' + '+(x.per-L.ot).toFixed(2)+' h x $'+L.rate+' x '+L.otm:'')+')<div class="sub">'+(x.need?'$'+(x.cost/x.need).toFixed(2)+' per case scheduled':'')+(x.lbs>0?' &middot; $'+(x.cost/x.lbs).toFixed(3)+' per lb ('+fmt(rnd(x.lbs))+' lb scheduled'+(x.lbsEst?', '+x.lbsEst+' run'+(x.lbsEst===1?'':'s')+' estimated from the run rates file':'')+')':'')+'</div></div>'+
     '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" data-lbsave="'+d+'|'+l+'">Save</button><button class="btn" data-lbclr="'+d+'|'+l+'">Back to the schedule</button></div>');
 }
-var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+SP.line+"|"+LB.wk+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
+// ---------- Trends: metrics built from every uploaded schedule (plus labor and speed standards), and a full Excel export
+var TX={by:"w",range:"52",line:"ALL",m:"cases",split:0};
+var TMET=[
+ ["Volume",[["cases","Cases scheduled","n"],["lbs","Pounds scheduled","n"],["runs","Runs","n"],["prods","Products run","n"],["ld","Line-days run","n"]]],
+ ["Output",[["made","Cases made (workbook)","n"],["att","Attainment (made / scheduled)","p"]]],
+ ["Time and changeovers",[["hrs","Run hours","n1"],["util","Utilization (run h / capacity)","p"],["co","Changeovers","n"],["cop","Changeover %","p"],["size","Average run size (cases)","n"],["cpco","Cases per changeover","n"]]],
+ ["Labor (estimated)",[["labor","Labor cost","$"],["otc","Overtime cost","$"],["oth","Overtime crew-hours","n1"],["pph","Person-hours","n"],["pcase","Labor per case","$2"],["plb","Labor per pound","$3"],["two","Two-shift days","n"]]],
+ ["Speed",[["spd","Schedule speed vs target","p"],["off","Runs scheduled 5%+ off target","p"]]]];
+var TMAP={};TMET.forEach(function(g){g[1].forEach(function(m){TMAP[m[0]]=m})});
+function tAgg(){return {cases:0,lbs:0,runs:0,ps:{},ld:0,made:0,madeNeed:0,hrs:0,cap:0,co:0,labor:0,otc:0,oth:0,pph:0,two:0,sn:0,sd:0,off:0,sr:0}}
+function tVal(a,k){if(!a)return null;switch(k){
+  case "cases":return a.cases;case "lbs":return a.lbs;case "runs":return a.runs;case "prods":return Object.keys(a.ps).length;case "ld":return a.ld;
+  case "made":return a.madeNeed>0?a.made:null;case "att":return a.madeNeed>0?100*a.made/a.madeNeed:null;
+  case "hrs":return a.hrs;case "util":return a.cap>0?100*a.hrs/a.cap:null;case "co":return a.co;case "cop":return a.runs?100*a.co/a.runs:null;
+  case "size":return a.runs?a.cases/a.runs:null;case "cpco":return a.co?a.cases/a.co:null;
+  case "labor":return a.labor;case "otc":return a.otc;case "oth":return a.oth;case "pph":return a.pph;case "pcase":return a.cases?a.labor/a.cases:null;case "plb":return a.lbs?a.labor/a.lbs:null;case "two":return a.two;
+  case "spd":return a.sd>0?100*a.sn/a.sd:null;case "off":return a.sr?100*a.off/a.sr:null}return null}
+function tFmt(k,v){if(v==null)return "&ndash;";var t=TMAP[k][2];if(t==="p")return v.toFixed(1)+"%";if(t==="$")return "$"+fmt(rnd(v));if(t==="$2")return "$"+v.toFixed(2);if(t==="$3")return "$"+v.toFixed(3);if(t==="n1")return v>=100?fmt(rnd(v)):v.toFixed(1);return fmt(rnd(v))}
+function tLineDays(){   // one record per line-day with everything the trends and the export need
+  var o=[];allDates().slice().sort().forEach(function(d){TRACKED.forEach(function(l){var rs=allRunsOf(l,d).filter(function(r){return r.need>0});if(!rs.length)return;
+    var x=laborDay(d,l)||{};o.push({d:d,l:l,rs:rs,lab:x})})});return o;
+}
+function tData(LD,by,line){
+  var acc={},has={};
+  LD.forEach(function(z){if(line!=="ALL"&&z.l!==line)return;var p=perKey(z.d,by),a=acc[p]=acc[p]||tAgg(),x=z.lab;has[p]=1;
+    a.ld++;a.cap+=capH();a.co+=z.rs.length-1;
+    z.rs.forEach(function(r){var k=k6(r.item)||String(r.item),h=runHrs(r),rt=rateOf(z.l,r.item);a.cases+=r.need;a.runs++;a.ps[k]=1;a.hrs+=h;
+      if(r.lbs>0)a.lbs+=r.lbs;else if(rt&&rt.lbsh>0&&rt.cph>0)a.lbs+=r.need*rt.lbsh/rt.cph;
+      if(r.made>0){a.made+=r.made;a.madeNeed+=r.need}
+      if(rt&&rt.cph>0&&r.std>0&&h>0){a.sn+=h*r.std/rt.cph;a.sd+=h;a.sr++;if(Math.abs(r.std/rt.cph-1)>=0.05)a.off++}});
+    if(x.cost!=null){a.labor+=x.cost;a.otc+=x.otCost;a.oth+=x.ot;a.pph+=x.paid*x.crew;if(x.crews>1)a.two++}});
+  var ks=Object.keys(acc).sort();if(!ks.length)return {per:[],acc:{},by:by,cur:perKey(opDay(),by)};
+  var per=[],q=ks[0];while(q<=ks[ks.length-1]){per.push(q);q=perNext(q,by)}
+  var n=TX.range==="all"?per.length:Math.max(1,Math.round(+TX.range/(by==="w"?1:by==="m"?4.345:13.04)));
+  return {per:per.slice(-n),acc:acc,by:by,cur:perKey(opDay(),by)};
+}
+function tCard(T,k){
+  var m=TMAP[k],vals=T.per.map(function(p){return p<T.cur?tVal(T.acc[p],k):null}),fin=vals.filter(function(v){return v!=null}),last=fin.length?fin[fin.length-1]:null,prev=fin.length>1?fin[fin.length-2]:null,isP=m[2]==="p";
+  var ch=last!=null&&prev!=null?(isP?(last-prev).toFixed(1)+" pts":(prev?((last-prev)/Math.abs(prev)*100).toFixed(0)+"%":"")):"";
+  return '<button class="tcard'+(TX.m===k?' on':'')+'" data-txm="'+k+'"><span class="lab">'+esc(m[1]).toUpperCase()+'</span><b>'+tFmt(k,last)+'</b><span class="sub">'+(ch?(ch.charAt(0)==="-"?"":"+")+ch+' vs the '+({w:"week",m:"month",q:"quarter"}[T.by])+' before':'&nbsp;')+'</span>'+(fin.length>1?dmSpark(fin):'')+'</button>';
+}
+function buildTrends2(){
+  var LD=tLineDays(),T=tData(LD,TX.by,TX.line),lab={w:"week",m:"month",q:"quarter"}[TX.by];
+  var opt=function(o,v){return o.map(function(x){return '<option value="'+x[0]+'"'+(String(v)===String(x[0])?' selected':'')+'>'+x[1]+'</option>'}).join('')};
+  var h='<div class="rtop"><div><h2>Trends</h2><div class="sub">Every metric here comes from all the weekly schedules uploaded so far ('+(LD.length?pretty(LD[0].d)+' to '+pretty(LD[LD.length-1].d):'none yet')+', '+fmt(LD.length)+' line-days), plus the run rates and labor settings. The current '+lab+' is not finished, so it is drawn faded and left out of the trend lines.</div></div>'+
+    '<div class="rtools"><button class="btn pri" data-txx="1">Download everything (.xlsx)</button></div></div>';
+  h+='<div class="card tools"><label>LINE<select id="txLine">'+opt([["ALL","All lines"]].concat(TRACKED.map(function(l){return [l,l]})),TX.line)+'</select></label><label>GROUP BY<select id="txBy">'+opt([["w","Week"],["m","Month"],["q","Quarter"]],TX.by)+'</select></label><label>RANGE<select id="txRange">'+opt([["all","All time"],["52","Last 52 weeks"],["26","Last 26 weeks"],["13","Last 13 weeks"]],TX.range)+'</select></label></div>';
+  if(!T.per.length)return h+'<div class="card note-card">No schedule history loaded yet.</div>';
+  TMET.forEach(function(g){h+='<div class="tgrp"><div class="tgh">'+g[0]+'</div><div class="tcards">'+g[1].map(function(m){return tCard(T,m[0])}).join('')+'</div></div>'});
+  // detail of the chosen metric
+  var k=TX.m,m=TMAP[k],isP=m[2]==="p",R;
+  if(TX.split&&TX.line==="ALL"){R={per:T.per,by:T.by,cur:T.cur,ser:TRACKED.map(function(l){var Tl=tData(LD,TX.by,l);return {name:l,vals:T.per.map(function(p){return tVal(Tl.acc[p],k)})}}).filter(function(s){return s.vals.some(function(v){return v})})}}
+  else R={per:T.per,by:T.by,cur:T.cur,ser:[{name:m[1],vals:T.per.map(function(p){return tVal(T.acc[p],k)})}]};
+  var b={pct:isP,chart:R.ser.length>1?"line":"bar",fmt:function(v){return tFmt(k,v).replace("&ndash;","")}};
+  h+='<div class="card rc" id="txDetail"><div class="rh"><b>'+esc(m[1])+'</b><span class="sub">by '+lab+', '+(TX.line==="ALL"?'all lines':TX.line)+'</span>'+(TX.line==="ALL"?'<label class="ck2" style="margin-left:auto"><input type="checkbox" id="txSplit"'+(TX.split?' checked':'')+'> one line per production line</label>':'')+'</div>'+xChart(R,b);
+  if(R.ser.length===1)h+='<div class="sub" style="padding:4px 10px">'+trendLine(R.ser[0].vals.map(function(v,i){return R.per[i]<R.cur?v:null}),"",isP).replace(/weeks/g,lab+"s").replace(/ a week every 13 /," a "+lab+" every 13 ").replace("cases a","a")+'</div>';
+  h+='<details class="hu" style="margin:6px 10px 10px"><summary>Numbers</summary><div class="tw"><table class="ov"><tr><th>'+lab.toUpperCase()+'</th>'+R.ser.map(function(s){return '<th>'+esc(s.name)+'</th>'}).join('')+'</tr>'+R.per.slice().reverse().map(function(p){var i=R.per.indexOf(p);return '<tr><td class="ln" style="font-size:12px">'+perLab(p,R.by,true)+(p>=R.cur?' <span class="sub">(partial)</span>':'')+'</td>'+R.ser.map(function(s){return '<td>'+tFmt(k,s.vals[i])+'</td>'}).join('')+'</tr>'}).join('')+'</table></div></details></div>';
+  // shortest runs, clearly labelled
+  h+='<details class="hu"><summary>Shortest runs by line</summary>'+tShortest(LD,T)+'</details>';
+  h+='<div class="hint">Definitions: Attainment = cases made / cases scheduled, on runs that have a CASES MFG. entry. Utilization = run hours / (capacity hours x line-days run). Changeover % = (runs - line-days) / runs. Labor = the Labor tab\'s estimate for each line-day (people x paid hours x rate, overtime and two-shift rules, your adjustments). Schedule speed vs target = the scheduler\'s STANDARD/HR / the run rates target, weighted by run hours; over 100% means the schedule asks for more than the target speed. Want another metric? Use Demand &rarr; Build a metric.</div>';
+  return h;
+}
+function tShortest(LD,T){
+  var from=T.per[0]||"",h='<div class="tbw" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:8px">';
+  TRACKED.forEach(function(l){var rs=[];LD.forEach(function(z){if(z.l===l&&perKey(z.d,TX.by)>=from)z.rs.forEach(function(r){rs.push({d:z.d,r:r})})});if(!rs.length)return;
+    var sz=rs.map(function(x){return x.r.need}).sort(function(a,b){return a-b}),med=sz[Math.floor(sz.length/2)],avg={};
+    rs.forEach(function(x){var k=k6(x.r.item),q=avg[k]=avg[k]||{n:0,t:0};q.n++;q.t+=x.r.need});
+    rs.sort(function(a,b){return a.r.need-b.r.need});
+    h+='<div class="card rc tb"><div class="rh"><b>'+l+'</b><span class="sub">typical run '+fmt(rnd(med))+' cases (median of '+fmt(rs.length)+' runs)</span></div>'+rs.slice(0,10).map(function(x,i){var q=avg[k6(x.r.item)];
+      return '<div class="tbr" data-dmp="'+esc(k6(x.r.item))+'"><span class="tbn">'+(i+1)+'</span><span class="tbp"><b>'+esc(k6(x.r.item))+'</b> '+esc((x.r.name||"").slice(0,30))+'<span class="sub" style="display:block">'+pretty(x.d)+' &middot; this product usually runs '+fmt(rnd(q.t/q.n))+' cases ('+q.n+' runs)</span></span><span class="tbv"><b>'+fmt(rnd(x.r.need))+'</b> <small>cases</small><small>'+Math.round(100*x.r.need/med)+'% of a typical run</small></span></div>'}).join('')+'</div>'});
+  return h+'</div>';
+}
+async function exportAll(){
+  try{await needXlsx()}catch(e){alert("Could not load the Excel library: "+e.message);return}
+  toast("Building the Excel file...");await loadHistory();
+  var LD=tLineDays(),wb=XLSX.utils.book_new(),add=function(name,rows){var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=rows[0].map(function(hh){return {wch:Math.max(10,Math.min(42,String(hh).length+2))}});XLSX.utils.book_append_sheet(wb,ws,name)},r2=function(v,n){return v==null||isNaN(v)?"":Math.round(v*Math.pow(10,n||0))/Math.pow(10,n||0)};
+  var runs=[["Date","Week of","Line","Item","Product","Start","End","Run hours","Cases scheduled","Cases made","Pounds scheduled","Scheduler cases/h","Target cases/h","Target units/min","Schedule vs target %","Product headcount","Cases counted (L2L / typed)"]];
+  var hrs=[["Date","Line","Hour start","Item","Product","Planned","Expected (with owed)","Owed from earlier hours","Actual","Marked done","Short"]],seenD={};
+  LD.forEach(function(z){var srt=runsSorted(z.l,z.d);if(!seenD[z.d]){seenD[z.d]=1;applyL2L(z.d,{})}
+    if(srt.length){var res=engine(z.l,z.d);if(res.hours.some(function(H){return H.prods.some(function(q){return q.act!=null})}))res.hours.forEach(function(H){H.prods.forEach(function(q){
+      hrs.push([z.d,z.l,clock(H.hs),q.item,q.name,r2(q.sch,1),rnd(q.exp),rnd(q.back),q.act==null?"":rnd(q.act),q.done?"yes":"",q.done&&q.short?rnd(q.short):""])})})}
+    z.rs.forEach(function(r){var rt=rateOf(z.l,r.item),sr=srt.filter(function(x){return x.item===r.item&&x.need===r.need&&(x.ps===r.s)})[0];
+    runs.push([z.d,mondayOf(z.d),z.l,r.item,r.name,r.s!=null?clock(r.s):"",r.s!=null?clock(sr?pend(sr):r.e):"",r2(runHrs(r),2),r2(r.need),r.made>0?r2(r.made):"",r2(r.lbs>0?r.lbs:(rt&&rt.lbsh&&rt.cph?r.need*rt.lbsh/rt.cph:null)),r2(r.std),rt&&rt.cph?r2(rt.cph):"",rt&&rt.rate!=null?rt.rate:"",rt&&rt.cph&&r.std?r2(100*r.std/rt.cph,1):"",hcProd(z.l,r.item)||"",(function(){var ri=srt.indexOf(sr);if(ri<0)return "";var v=madeOf(z.d,z.l,ri);return v>0?rnd(v):""})()])})});
+  applyAll();
+  add("Runs",runs);
+  var lds=[["Date","Line","Runs","Changeovers","Run hours","Paid hours","Shifts","People","Regular crew-hours","Overtime crew-hours","Labor $","Overtime $","Cases scheduled","Pounds scheduled","Cases made","Attainment %","Labor $/case","Labor $/lb","Adjusted","Note"]];
+  LD.forEach(function(z){var x=z.lab,c=0,lb=0,md=0,mn=0;z.rs.forEach(function(r){c+=r.need;var rt=rateOf(z.l,r.item);lb+=r.lbs>0?r.lbs:(rt&&rt.lbsh&&rt.cph?r.need*rt.lbsh/rt.cph:0);if(r.made>0){md+=r.made;mn+=r.need}});
+    lds.push([z.d,z.l,z.rs.length,z.rs.length-1,r2(x.runH,2),r2(x.paid,2),x.crews,x.crew,r2(x.reg,2),r2(x.ot,2),r2(x.cost,2),r2(x.otCost,2),r2(c),r2(lb),mn?r2(md):"",mn?r2(100*md/mn,1):"",c?r2(x.cost/c,3):"",lb?r2(x.cost/lb,4):"",x.adj&&Object.keys(x.adj).length?"yes":"",x.note||""])});
+  add("Line-days",lds);
+  if(hrs.length>1)add("Hourly counts",hrs);
+  [["w","Weekly"],["m","Monthly"]].forEach(function(g){var hdr=["Period","Line"].concat(TMET.reduce(function(a,gg){return a.concat(gg[1].map(function(m){return m[1]}))},[])),rows=[hdr],keep=TX.range;TX.range="all";
+    ["ALL"].concat(TRACKED).forEach(function(l){var T=tData(LD,g[0],l);T.per.forEach(function(p){var a=T.acc[p];if(!a)return;rows.push([g[0]==="w"?p:p,l==="ALL"?"All lines":l].concat(TMET.reduce(function(acc,gg){return acc.concat(gg[1].map(function(m){var v=tVal(a,m[0]);return v==null?"":r2(v,m[2]==="$3"?4:2)}))},[])))})});
+    TX.range=keep;add(g[1],rows)});
+  var sp=[["Line","Item","Product","Target units/min","Target cases/h","Scheduling %","People","Suggested speed change","Why we are not at this speed","Notes last edited"]];
+  rateRows().forEach(function(r){var nt=(S.rnote||{})[r.line+"|"+r.k]||{};sp.push([r.line,r.item,r.name,r.rate,r2(r.cph),r.sch,r.people,nt.sug||"",nt.why||"",nt.at?new Date(nt.at).toLocaleString():""])});
+  add("Line speeds",sp);
+  var hc=[["Line","Item","Product","Headcount (yours)","Headcount (run rates file)"]];
+  TRACKED.forEach(function(l){hc.push([l,"(line standard)","",((S.hc||{}).std||{})[l]||"",hcLineStd(l)]);rateRows().filter(function(r){return r.line===l}).forEach(function(r){hc.push([l,r.item,r.name,((S.hc||{}).prod||{})[l+"|"+r.k]||"",r.people||""])})});
+  add("Headcount",hc);
+  var L=labSet();add("Settings",[["Setting","Value"],["$ per person-hour",L.rate],["Overtime after (h)",L.ot],["Overtime rate (x)",L.otm],["Two shifts over (h)",L.split],["Unpaid lunch per 4 h of run time (h)",L.lunch],["Capacity hours per line-day",capH()],["Exported",new Date().toLocaleString()]]);
+  XLSX.writeFile(wb,"Plant1730_schedule_data_"+opDay()+".xlsx");toast("Excel file downloaded");
+}
+var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+SP.line+"|"+LB.wk+"|"+TX.m+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
 function render(){
   rT=null;
   var ae=document.activeElement,fk=null,fpos=0;
@@ -1482,7 +1590,7 @@ function render(){
   [["Board",""],["Schedule",""],["Line speeds",""],["Labor",""],["Trends"," sep"],["Full schedule",""],["Demand",""]].forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
   if(th!==LAST.t){$("tabs").innerHTML=th;LAST.t=th}
   var h="";
-  if(tab==="Trends")h=buildTrends();
+  if(tab==="Trends")h=buildTrends2();
   else if(tab==="Demand")h=buildDemand();
   else if(tab==="Line speeds")h=buildSpeeds();
   else if(tab==="Labor")h=buildLabor();
@@ -1873,7 +1981,7 @@ function onFile(f){
   fr.readAsArrayBuffer(f);
 }
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-hcall],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
+  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-txm],[data-txx],[data-hcall],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
   if(t.dataset.mcl)MC.line=t.dataset.mcl;
   if(t.dataset.dmp){dmOpenProd(t.dataset.dmp);return}
   if(t.dataset.dmt){DM.view=t.dataset.dmt;if(DM.view!=="build")DM.bl=DM.view;render();return}
@@ -1892,6 +2000,8 @@ document.addEventListener("click",function(e){
     S.hc=JSON.parse(JSON.stringify(S.hc||{std:{},prod:{}}));S.hc.std=S.hc.std||{};S.hc.prod=S.hc.prod||{};S.hc.std[hl]=hn;var hcnt=0;
     rateRows().forEach(function(r){if(r.line===hl){S.hc.prod[hl+"|"+r.k]=hn;hcnt++}});
     syncPush("y","hc",S.hc);save();LB.std=true;render();toast("Set "+hcnt+" "+hl+" products to "+hn+" people");return}
+  if(t.dataset.txm){TX.m=t.dataset.txm;render();var dt=document.getElementById("txDetail");if(dt)dt.scrollIntoView({behavior:RM?"auto":"smooth",block:"nearest"});return}
+  if(t.dataset.txx){exportAll();return}
   if(t.dataset.lbw){LB.wk=addDays(LB.wk,+t.dataset.lbw);render();return}
   if(t.dataset.lbd){var lp=t.dataset.lbd.split("|");labDialog(lp[0],lp[1]);return}
   if(t.dataset.lbsave){var sk=t.dataset.lbsave,o={};document.querySelectorAll("#modal [data-lba]").forEach(function(i){var v=i.value.trim();if(v==="")return;o[i.dataset.lba]=i.dataset.lba==="note"?v:+v});
@@ -1917,7 +2027,7 @@ document.addEventListener("click",function(e){
   if(t.dataset.hnow){delete SEL[CURSEL.k];render();return}
   if(t.dataset.shsel!=null){var tg=+t.dataset.shsel;SEL[CURSEL.k]=(CURSEL.h<12?0:1)===tg?CURSEL.h:(tg*12);render();return}
   if(t.dataset.gline){tab="Schedule";var gl=t.dataset.gline;render();var ge=document.getElementById("ln-"+gl);if(ge)ge.scrollIntoView({block:"start"});return}
-  if(t.dataset.tab){tab=t.dataset.tab;render();if(tab==="Trends"&&!TR.once){TR.once=true;loadHistory()}else if(tab==="Demand"&&!DM.once){DM.once=true;var of=TR.from;TR.from=addDays(opDay(),-1090);loadHistory(true).then(function(){TR.from=of;render()})}return}
+  if(t.dataset.tab){tab=t.dataset.tab;render();if(tab==="Trends"&&!TR.once){TR.once=true;var tf=TR.from;TR.from=addDays(opDay(),-1090);loadHistory(true).then(function(){TR.from=tf;render()})}else if(tab==="Demand"&&!DM.once){DM.once=true;var of=TR.from;TR.from=addDays(opDay(),-1090);loadHistory(true).then(function(){TR.from=of;render()})}return}
   if(t.dataset.run!=null){var d=curDate(),k=d+"|"+(t.dataset.runl||tab),m=(S.running[k]=S.running[k]||{}),i=t.dataset.run;
     if(m[i]!=null){delete m[i];syncPush("r",k+"|"+i,null)}else{m[i]=Date.now();syncPush("r",k+"|"+i,m[i])}save();render();return}
   if(t.dataset.chips){showAllChips=!showAllChips;render();return}
@@ -1970,6 +2080,10 @@ document.addEventListener("change",function(e){
   if(t.dataset.lbs){S.labs=Object.assign({},S.labs||{});var lv=parseFloat(t.value);if(t.value===""||isNaN(lv))delete S.labs[t.dataset.lbs];else S.labs[t.dataset.lbs]=lv;syncPush("x","labor",S.labs);save();render();return}
   if(t.dataset.hcl||t.dataset.hcp){S.hc=JSON.parse(JSON.stringify(S.hc||{std:{},prod:{}}));S.hc.std=S.hc.std||{};S.hc.prod=S.hc.prod||{};var hv=parseFloat(t.value),hs=t.dataset.hcl?S.hc.std:S.hc.prod,hk=t.dataset.hcl||t.dataset.hcp;
     if(t.value===""||isNaN(hv)||hv<=0)delete hs[hk];else hs[hk]=hv;syncPush("y","hc",S.hc);save();LB.std=true;render();return}
+  if(t.id==="txLine"){TX.line=t.value;render();return}
+  if(t.id==="txBy"){TX.by=t.value;render();return}
+  if(t.id==="txRange"){TX.range=t.value;render();return}
+  if(t.id==="txSplit"){TX.split=t.checked?1:0;render();return}
   if(t.id==="spNotes"){SP.notes=t.checked;render();return}
   if(t.id==="spDiff"){SP.diff=t.checked;render();return}
   if(t.id==="file"&&t.files[0]){onFile(t.files[0]);t.value=""}
@@ -2106,7 +2220,7 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.add
 load();$("cap").value=S.capH||20;$("useL2L").checked=!!S.useL2L;TR.to=opDay();TR.from=TR.to.slice(0,4)+"-01-01";fillDates();applyAll();render();
 setTimeout(syncInit,300);getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(pullAll,120000);
 setInterval(function(){var a=document.activeElement;if(!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))&&!$("modal").innerHTML)render()},30000);
-window.__T={laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+window.__T={tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
