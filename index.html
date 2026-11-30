@@ -373,11 +373,12 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 .stat,.stat.l2l{background:rgba(22,38,58,.06);color:var(--ink);border:1px solid rgba(22,38,58,.1)}
 .qs input{background:rgba(22,38,58,.07);color:var(--ink)}.qs input::placeholder{color:#6a7889}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.top{background:#eaf0f8!important}}
+.vsw{font-size:12px;font-weight:600;color:var(--ink);text-decoration:none;padding:5px 11px;border-radius:999px;background:rgba(22,38,58,.07);border:1px solid rgba(22,38,58,.1);white-space:nowrap}.vsw:hover{background:rgba(22,38,58,.14)}.vsw.hub{padding:5px 9px;margin-left:-6px}
 </style>
 </head>
 <body>
 <div class="top">
- <h1>Hourly Tracker</h1>
+ <h1>Hourly Tracker</h1><a class="vsw" id="vsw" href="lite.html" title="Switch view">Lite view</a><a class="vsw hub" href="hub.html?pick" title="All views">&#8962;</a>
  <div class="day"><button id="dPrev" title="Earlier day">&#8249;</button><select id="date"></select><button id="dNext" title="Later day">&#8250;</button></div>
  <div class="qs"><input id="q" type="search" placeholder="Find product ( / )" autocomplete="off" aria-label="Find a product"><div id="qres" hidden></div></div>
  <button class="stat" id="l2lpill"><i></i><span>L2L: no data yet</span></button>
@@ -407,7 +408,7 @@ var STORE="hourly_tracker_html_v2", OLDSTORE="hourly_tracker_html_v1";
 var S={cm:{},off:{},rnote:{},rates:null,labs:{},hc:{std:{},prod:{}},lab:{},syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
 var REMOTE={}, RECENT={}, ARCH={}, IDX={}, HLOAD={}, TR={from:"",to:"",group:"week",metric:"sched",busy:false,msg:"",once:false};
 var showAllChips=false,SEL={},ARCHM={},TRMISS={};
-var AUTO={}, STATS={}, MISSING={}, tab="Board", view="auto", l2lAt=null, l2lErr="", feedUpdated="", schedErr="", pulling=false, rT=null;
+var AUTO={}, STATS={}, MISSING={}, tab=window.LITE?"Today":"Board", view="auto", l2lAt=null, l2lErr="", feedUpdated="", schedErr="", pulling=false, rT=null;
 
 // ---------- helpers
 function $(id){return document.getElementById(id)}
@@ -1607,16 +1608,53 @@ function uiState(m){var o={d:[],s:[]};m.querySelectorAll("details").forEach(func
 function uiRestore(m,o){var ds=m.querySelectorAll("details"),open={};o.d.forEach(function(s){var p=s.lastIndexOf("|");open[s.slice(0,p)]=s.slice(p+1)==="true"});
   ds.forEach(function(x){var k=(x.querySelector("summary")||{}).textContent;if(k in open)x.open=open[k]});
   m.querySelectorAll(".cols,.tw,.pwrap,.rtabs,.seg,.jump").forEach(function(x,i){if(o.s[i])x.scrollLeft=o.s[i]})}
-var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+SP.line+"|"+LB.wk+"|"+TX.m+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
+// ---------- Lite: the same app in three tabs (Today / Week / Insights), with each piece of information shown once
+var LITE=!!window.LITE,LT={wk:"grid",ins:"trends",line:"ALL"};
+function liteLine(v){LT.line=v;TX.line=v;SP.line=v;DM.view=v;DM.line=v;FS.line=v}
+function liteSeg(list,cur,attr){return '<div class="seg lseg">'+list.map(function(x){return '<button class="'+(x[0]===cur?'on':'')+'" data-'+attr+'="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'}
+function buildToday(date){
+  if(!date)return '<div class="card note-card">No schedule loaded yet. Open the gear to load the weekly workbook.</div>';
+  var h=buildSchedule(date);
+  var g=ganttHtml(date),ov=buildOverview(date).replace(capacityHtml(date),'').replace(/<h2>Overview<\/h2><div class="sub"[^>]*>.*?<\/div>/,'');
+  if(g)h+='<details class="hu"><summary>Timeline (every line)</summary>'+g.replace(/<h3 class="gh">[^<]*<\/h3>/,'')+'</details>';
+  h+='<details class="hu"><summary>Hour by hour (every line)</summary>'+ov+'</details>';
+  return h;
+}
+function buildWeek(date){
+  var h=liteSeg([["grid","Cost & hours"],["cp","Compliance"],["pb","Problems"],["ln","Lines & products"],["day","Day detail"]],LT.wk,"lwk");
+  if(LT.wk==="grid")return h+buildLabor();
+  FS.sec=LT.wk;var f=buildFull(date||opDay());
+  f=f.replace(/^<h2>Full schedule<\/h2>/,'').replace(/<div class="seg">[\s\S]*?<\/div>/,'');   // its own section buttons are replaced by the ones above
+  return h+f;
+}
+function buildInsights(){
+  var ln=[["ALL","All lines"]].concat(TRACKED.map(function(l){return [l,l]}));
+  var h='<div class="lbar">'+liteSeg(ln,LT.line,"lln")+liteSeg([["trends","Trends"],["products","Products"],["speeds","Speeds & notes"],["more","More"]],LT.ins,"lins")+'</div>';
+  if(LT.ins==="trends")return h+buildTrends2().replace(/<label>LINE<select id="txLine">[\s\S]*?<\/select><\/label>/,'');
+  if(LT.ins==="speeds")return h+buildSpeeds().replace(/<div class="seg rtabs">[\s\S]*?<\/div>/,'');
+  var D=demandData(),L=LT.line;DM.line=L;
+  if(LT.ins==="products"){
+    var rep=dmReport(L),cut=rep.indexOf('<div class="rh2"><b>Products we run');
+    var end=rep.indexOf('<div class="rh2"><b>My metrics');
+    return h+(cut>=0?rep.slice(cut,end>0?end:undefined):rep);
+  }
+  // more: custom metrics, product mix, capacity
+  var r2=dmReport(L),m0=r2.indexOf('<div class="rh2"><b>My metrics');
+  return h+(DM.view==="build"||LT.build?dmBuild():'')+(m0>=0?r2.slice(m0):'');
+}
+var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+LT.wk+"|"+LT.ins+"|"+LT.line+"|"+SP.line+"|"+LB.wk+"|"+TX.m+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
 function render(){
   rT=null;
   var ae=document.activeElement,fk=null,fpos=0;
   if(ae&&ae.dataset&&ae.dataset.k){fk=ae.dataset.k;try{fpos=ae.selectionStart}catch(e){}}
   var date=curDate(),t=thr(),th="";
-  [["Board",""],["Schedule",""],["Line speeds",""],["Labor",""],["Trends"," sep"],["Full schedule",""],["Demand",""]].forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
+  (LITE?[["Today",""],["Week",""],["Insights",""]]:[["Board",""],["Schedule",""],["Line speeds",""],["Labor",""],["Trends"," sep"],["Full schedule",""],["Demand",""]]).forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
   if(th!==LAST.t){$("tabs").innerHTML=th;LAST.t=th}
   var h="";
-  if(tab==="Trends")h=buildTrends2();
+  if(tab==="Today")h=buildToday(date);
+  else if(tab==="Week")h=buildWeek(date);
+  else if(tab==="Insights")h=buildInsights();
+  else if(tab==="Trends")h=buildTrends2();
   else if(tab==="Demand")h=buildDemand();
   else if(tab==="Line speeds")h=buildSpeeds();
   else if(tab==="Labor")h=buildLabor();
@@ -1983,8 +2021,9 @@ function upcDialog(){
 }
 
 // ---------- events
+var WANTD=(/[?&]d=(\d{4}-\d{2}-\d{2})/.exec(location.search)||[])[1]||null;   // a date handed over when switching between the full and lite views
 function fillDates(keep){
-  var ds=allDates().reverse(),sel=$("date");
+  var ds=allDates().reverse(),sel=$("date");if(WANTD&&ds.indexOf(WANTD)>=0){keep=WANTD;WANTD=null}
   sel.innerHTML=ds.map(function(d){return '<option value="'+d+'">'+pretty(d)+' '+dayname(d)+'</option>'}).join("");
   if(ds.length){var od=opDay(),pick=(keep&&ds.indexOf(keep)>=0)?keep:(ds.indexOf(od)>=0?od:ds[0]);sel.value=pick}
 }
@@ -2008,7 +2047,7 @@ function onFile(f){
   fr.readAsArrayBuffer(f);
 }
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-txm],[data-txx],[data-hcall],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
+  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-lwk],[data-lins],[data-lln],[data-lbuild],[data-txm],[data-txx],[data-hcall],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
   if(t.dataset.mcl)MC.line=t.dataset.mcl;
   if(t.dataset.dmp){dmOpenProd(t.dataset.dmp);return}
   if(t.dataset.dmt){DM.view=t.dataset.dmt;if(DM.view!=="build")DM.bl=DM.view;render();return}
@@ -2029,6 +2068,10 @@ document.addEventListener("click",function(e){
     syncPush("y","hc",S.hc);save();LB.std=true;render();toast("Set "+hcnt+" "+hl+" products to "+hn+" people");return}
   if(t.dataset.txm){TX.m=t.dataset.txm;render();var dt=document.getElementById("txDetail");if(dt)dt.scrollIntoView({behavior:RM?"auto":"smooth",block:"nearest"});return}
   if(t.dataset.txx){exportAll();return}
+  if(t.dataset.lwk){LT.wk=t.dataset.lwk;render();return}
+  if(t.dataset.lins){LT.ins=t.dataset.lins;LT.build=0;if(DM.view==="build")DM.view=LT.line;render();window.scrollTo(0,0);return}
+  if(t.dataset.lln){liteLine(t.dataset.lln);render();return}
+  if(t.dataset.lbuild){LT.build=1;render();return}
   if(t.dataset.lbw){LB.wk=addDays(LB.wk,+t.dataset.lbw);render();return}
   if(t.dataset.lbd){var lp=t.dataset.lbd.split("|");labDialog(lp[0],lp[1]);return}
   if(t.dataset.lbsave){var sk=t.dataset.lbsave,o={};document.querySelectorAll("#modal [data-lba]").forEach(function(i){var v=i.value.trim();if(v==="")return;o[i.dataset.lba]=i.dataset.lba==="note"?v:+v});
@@ -2053,8 +2096,8 @@ document.addEventListener("click",function(e){
   if(t.dataset.hnav){SEL[CURSEL.k]=Math.max(0,Math.min(NH-1,CURSEL.h+(+t.dataset.hnav)));render();return}
   if(t.dataset.hnow){delete SEL[CURSEL.k];render();return}
   if(t.dataset.shsel!=null){var tg=+t.dataset.shsel;SEL[CURSEL.k]=(CURSEL.h<12?0:1)===tg?CURSEL.h:(tg*12);render();return}
-  if(t.dataset.gline){tab="Schedule";var gl=t.dataset.gline;render();var ge=document.getElementById("ln-"+gl);if(ge)ge.scrollIntoView({block:"start"});return}
-  if(t.dataset.tab){tab=t.dataset.tab;render();if(tab==="Trends"&&!TR.once){TR.once=true;var tf=TR.from;TR.from=addDays(opDay(),-1090);loadHistory(true).then(function(){TR.from=tf;render()})}else if(tab==="Demand"&&!DM.once){DM.once=true;var of=TR.from;TR.from=addDays(opDay(),-1090);loadHistory(true).then(function(){TR.from=of;render()})}return}
+  if(t.dataset.gline){tab=LITE?"Today":"Schedule";var gl=t.dataset.gline;render();var ge=document.getElementById("ln-"+gl);if(ge)ge.scrollIntoView({block:"start"});return}
+  if(t.dataset.tab){tab=t.dataset.tab;render();if((tab==="Trends"||tab==="Insights"||tab==="Week")&&!TR.once){TR.once=true;var tf=TR.from;TR.from=addDays(opDay(),-1090);loadHistory(true).then(function(){TR.from=tf;render()})}else if(tab==="Demand"&&!DM.once){DM.once=true;var of=TR.from;TR.from=addDays(opDay(),-1090);loadHistory(true).then(function(){TR.from=of;render()})}return}
   if(t.dataset.run!=null){var d=curDate(),k=d+"|"+(t.dataset.runl||tab),m=(S.running[k]=S.running[k]||{}),i=t.dataset.run;
     if(m[i]!=null){delete m[i];syncPush("r",k+"|"+i,null)}else{m[i]=Date.now();syncPush("r",k+"|"+i,m[i])}save();render();return}
   if(t.dataset.chips){showAllChips=!showAllChips;render();return}
@@ -2193,7 +2236,7 @@ function qShow(){
     b.innerHTML="<b></b><span class='sub'></span><small></small>";b.children[0].textContent=x.r.item;b.children[1].textContent=x.r.name||"";b.children[2].textContent=x.l;box.appendChild(b)});
 }
 function qGo(l,s,ri){
-  $("qres").hidden=true;$("q").value="";$("q").blur();tab="Schedule";SX[curDate()+"|"+l+"|"+ri]=true;render();
+  $("qres").hidden=true;$("q").value="";$("q").blur();tab=LITE?"Today":"Schedule";SX[curDate()+"|"+l+"|"+ri]=true;render();
   var el=document.getElementById("run-"+l+"-"+ri);if(el){el.classList.add("flash");el.scrollIntoView({behavior:RM?"auto":"smooth",block:"center"})}
 }
 document.addEventListener("input",function(e){if(e.target.id==="q")qShow()});
@@ -2214,8 +2257,8 @@ document.addEventListener("keydown",function(e){
   if((e.ctrlKey||e.metaKey)&&k==="z"){if(undoFn){e.preventDefault();var f=undoFn;undoFn=null;$("toast").classList.remove("on");f();toast("Undone")}return}
   if(k==="/"){e.preventDefault();$("q").focus();return}
   if(k==="["||k==="]"){$(k==="["?"dPrev":"dNext").click();return}
-  if(/^[1-9]$/.test(k)&&TRACKED[+k-1]){if(tab!=="Schedule")go("Schedule");var le=document.getElementById("ln-"+TRACKED[+k-1]);if(le)le.scrollIntoView({behavior:RM?"auto":"smooth",block:"start"});return}
-  var map={b:"Board",t:"Trends",f:"Full schedule",d:"Demand",s:"Schedule",l:"Line speeds",c:"Labor"};
+  if(/^[1-9]$/.test(k)&&TRACKED[+k-1]){if(tab!==(LITE?"Today":"Schedule"))go(LITE?"Today":"Schedule");var le=document.getElementById("ln-"+TRACKED[+k-1]);if(le)le.scrollIntoView({behavior:RM?"auto":"smooth",block:"start"});return}
+  var map=LITE?{t:"Today",w:"Week",i:"Insights",s:"Today"}:{b:"Board",t:"Trends",f:"Full schedule",d:"Demand",s:"Schedule",l:"Line speeds",c:"Labor"};
   if(map[k.toLowerCase()]){go(map[k.toLowerCase()]);return}
   if(k==="u"&&undoFn){var f2=undoFn;undoFn=null;$("toast").classList.remove("on");f2();toast("Undone");return}
   if(k==="?"){toast("Keys:  / find   S schedule   1-"+TRACKED.length+" jump to line   B board   T trends   F full   D demand   [ ] day   U undo")}
@@ -2230,7 +2273,7 @@ document.addEventListener("keydown",function(e){
     if(tg.closest("input,select,textarea,.tw,.tlt,table,.gantt,.cols,.jump,.seg,.tabs,svg,.modal"))return;   // anything that scrolls sideways keeps its own swipe
     var dir=dx<0?1:-1,hn=tg.closest(".entry,.tlr")&&document.querySelector('[data-hnav="'+dir+'"]');
     if(hn){hn.click();return}
-    var order=["Board","Schedule","Line speeds","Labor","Trends","Full schedule","Demand"],i=order.indexOf(tab)+dir;
+    var order=(LITE?["Today","Week","Insights"]:["Board","Schedule","Line speeds","Labor","Trends","Full schedule","Demand"]),i=order.indexOf(tab)+dir;
     if(i>=0&&i<order.length){tab=order[i];render();window.scrollTo(0,0);var on=document.querySelector(".tab.on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
   },{passive:true});
 })();
@@ -2246,13 +2289,15 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.add
 
 load();$("cap").value=S.capH||20;$("useL2L").checked=!!S.useL2L;TR.to=opDay();TR.from=TR.to.slice(0,4)+"-01-01";fillDates();applyAll();render();
 setTimeout(syncInit,300);
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#vsw");if(!a)return;e.preventDefault();saveNow();
+  try{localStorage.setItem("ht_view",LITE?"full":"lite")}catch(x){}location.href=(LITE?"index.html":"lite.html")+(curDate()?"?d="+curDate():"")});
 var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.now();try{syncPull()}catch(e){}pullAll();checkVersion()}
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261130-110417",verT=0;
+var BUILD="20261130-123634",verT=0;
 async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261130-110417"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261130-123634"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 setInterval(function(){if(!document.hidden)softRender()},30000);

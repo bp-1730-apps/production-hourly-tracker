@@ -1,6 +1,6 @@
 // Hourly Tracker offline cache: network first (always fresh when online), falls back to the last copy when offline.
-var C="ht-v1";
-self.addEventListener("install",function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return c.addAll(["./","index.html","xlsx.min.js","manifest.webmanifest","icon-192.png","icon-512.png"]).catch(function(){})}))});
+var C="ht-v2";
+self.addEventListener("install",function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return c.addAll(["./","index.html","lite.html","hub.html","xlsx.min.js","manifest.webmanifest","icon-192.png","icon-512.png"]).catch(function(){})}))});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==C}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener("fetch",function(e){
   var r=e.request,u=new URL(r.url);

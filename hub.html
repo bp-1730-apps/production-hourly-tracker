@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hourly Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#eaf0f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hourly Tracker">
+<link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<style>
+:root{--ink:#16263a;--muted:#6a7889;--accent:#2f6fb0;--gb:rgba(255,255,255,.8)}
+*{box-sizing:border-box}
+html{background:radial-gradient(900px 600px at 8% -5%,#cfe0fa 0,transparent 60%),radial-gradient(700px 500px at 70% -10%,#e4dcf6 0,transparent 55%),radial-gradient(900px 700px at 50% 110%,#cdeee6 0,transparent 60%),#eaf0f8;background-color:#eaf0f8;min-height:100%}
+body{margin:0;font:15px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#1b2733;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:calc(28px + env(safe-area-inset-top)) 16px 28px}
+h1{margin:6px 0 2px;font-size:26px;color:var(--ink)}.sub{color:var(--muted);font-size:14px;margin:0 0 22px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;width:100%;max-width:860px}
+a.card{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;padding:20px 22px;border-radius:20px;background:rgba(255,255,255,.7);border:1px solid var(--gb);box-shadow:0 8px 30px rgba(31,55,96,.10),0 1px 2px rgba(31,55,96,.06);transition:transform .18s cubic-bezier(.22,.8,.3,1),box-shadow .2s}
+a.card:hover{transform:translateY(-3px);box-shadow:0 14px 38px rgba(31,55,96,.16)}a.card:active{transform:scale(.98)}
+.t{display:flex;align-items:center;gap:10px}.t b{font-size:20px;color:var(--ink)}.pill{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--accent);background:rgba(47,111,176,.1);border-radius:999px;padding:3px 9px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs span{font-size:12px;font-weight:600;color:var(--ink);background:rgba(22,38,58,.06);border-radius:999px;padding:4px 10px}
+.d{color:var(--muted);font-size:14px}.go{margin-top:auto;font-weight:700;color:var(--accent)}
+.opts{margin-top:22px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.opts label{display:flex;align-items:center;gap:8px;cursor:pointer}.opts input{width:18px;height:18px}
+.links a{color:var(--accent);margin:0 6px}
+</style>
+</head>
+<body>
+<h1>Hourly Tracker</h1>
+<p class="sub">Plant 1730 &middot; both views share the same schedule, counts, notes and settings</p>
+<div class="grid">
+ <a class="card" href="lite.html" data-v="lite">
+  <div class="t"><b>Lite view</b><span class="pill">FOR THE FLOOR</span></div>
+  <div class="tabs"><span>Today</span><span>Week</span><span>Insights</span></div>
+  <div class="d">Three tabs, each number shown once. Enter counts, tick runs done, see time behind, cost and trends without the extra detail.</div>
+  <div class="go">Open Lite &rarr;</div>
+ </a>
+ <a class="card" href="index.html" data-v="full">
+  <div class="t"><b>Full view</b><span class="pill">FOR ANALYSIS</span></div>
+  <div class="tabs"><span>Board</span><span>Schedule</span><span>Line speeds</span><span>Labor</span><span>Trends</span><span>Full schedule</span><span>Demand</span></div>
+  <div class="d">Every page with full explanations: compliance, demand report, metric builder, labor and headcount standards.</div>
+  <div class="go">Open Full &rarr;</div>
+ </a>
+</div>
+<div class="opts">
+ <label><input type="checkbox" id="remember"> Open my last view automatically next time</label>
+ <div class="links"><a href="guide/How_the_numbers_work.html">How the numbers work</a></div>
+</div>
+<script>
+(function(){
+  var KEY="ht_view",AUTO="ht_view_auto",pref=null,auto=false;
+  try{pref=localStorage.getItem(KEY);auto=localStorage.getItem(AUTO)==="1"}catch(e){}
+  var cb=document.getElementById("remember");cb.checked=auto;
+  if(auto&&pref&&!/[?&]pick/.test(location.search)){location.replace(pref==="lite"?"lite.html":"index.html");return}
+  cb.addEventListener("change",function(){try{localStorage.setItem(AUTO,cb.checked?"1":"0")}catch(e){}});
+  document.querySelectorAll("a.card").forEach(function(a){a.addEventListener("click",function(){try{localStorage.setItem(KEY,a.dataset.v)}catch(e){}})});
+  if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){});
+})();
+</script>
+</body>
+</html>
