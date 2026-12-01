@@ -382,6 +382,16 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 .lite .shl .sub,.lite .slf .sub,.lite .src:not(.auto):not(.man),.lite .cols~.sub,.lite #main>.sub{display:none}
 .lite .slf{justify-content:flex-end}.lite .shl{font-size:11px}.lite .spd{font-size:11px;color:var(--muted)}
 .lite .sr{padding:8px 12px;gap:4px 10px}
+.mtop{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:4px 0 14px}@media(max-width:700px){.mtop{grid-template-columns:1fr 1fr}.mbig{grid-column:1/3}}
+.mtop>div{background:rgba(255,255,255,.72);border:1px solid var(--gb);border-radius:16px;box-shadow:var(--sh);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.mtop .lab,.mline .lab{font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--muted)}.mtop b{font-size:26px;color:var(--ink)}.mtop b.bad{color:var(--badfg)}.mtop b.ok{color:var(--okfg)}.mtop span{font-size:13px;color:var(--muted)}.mtop span b{font-size:13px}
+.mbar{height:10px;border-radius:999px;background:rgba(200,212,230,.55);overflow:hidden}.mbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#3a7cc4,#4caf78);transition:width .8s var(--ease)}.mbar.sm{height:8px;margin:6px 0}.mbar.xs{height:5px;margin:5px 0}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.mline{padding:14px 16px;border-left:6px solid #4caf78}.mline.m-bad{border-left-color:#d9423a}.mline.m-warn{border-left-color:#e0a100}
+.mh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mh b{font-size:20px;color:var(--ink)}.mst{font-weight:700;font-size:14px}.m-bad .mst{color:var(--badfg)}.m-ok .mst{color:var(--okfg)}.m-warn .mst{color:var(--warnfg)}
+.mrow{display:flex;justify-content:space-between;gap:8px;font-size:13px}.mrow.sub{color:var(--muted);font-size:12px}
+.mnow{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,244,204,.55);font-size:13px}.mnext{margin-top:8px;font-size:13px}
+.mnotes{margin-top:10px;font-size:13px;display:flex;flex-direction:column;gap:6px}.mnote{line-height:1.45}.tg.why{background:#fde3e1;color:#8a2a20}
 </style><script>window.LITE=1;document.documentElement.classList.add("lite")</script></head>
 <body>
 <div class="top">
@@ -621,13 +631,13 @@ function lineStatus(line,date,t){
   }
   var thru=Math.max(last,dn);
   if(thru<0)return {cls:"none",head:(live&&now<shift)?"Shift starts at "+clock(shift):"No hourly actuals yet",mt:"",info:info,nums:null};
-  var past=now>shift+NH*60+120,tE=live?dn:(past?NH-1:thru),A=res.hours[thru].A,SS=tE>=0?res.hours[tE].S:res.hours[0].S.map(function(){return 0}),expC=0,actC=0;   // made = every count so far; due = finished hours only (a count posted mid-hour does not pull the whole hour in)
-  for(ri=0;ri<runs.length;ri++){actC+=A[ri];expC+=res.dn[ri]!=null?A[ri]:Math.min(SS[ri],runs[ri].need)}
+  var past=now>shift+NH*60+120,tE=live?dn:(past?NH-1:thru),A=res.hours[NH-1].A,cut=(live||past)?dayCut(res,date):(tE>=0?res.hours[tE].he:DAY0),expC=0,actC=0;   // made = every count so far; due = finished hours only (a count posted mid-hour does not pull the whole hour in)
+  for(ri=0;ri<runs.length;ri++){actC+=A[ri];expC+=dueAt(res,ri,cut)}
   var overdue=[];
   for(i=0;i<=thru;i++)if(res.hours[i].prods.some(function(q){return q.act==null&&q.exp>=0.5&&!q.done}))overdue.push(hr(res.hours[i].hs)+"-"+hr(res.hours[i].he));
   expC=rnd(expC);var diff=actC-expC,tol=(1-t)*expC;
-  var nums={act:actC,exp:expC,thru:hr(res.hours[Math.max(0,tE)].hs)+"-"+hr(res.hours[Math.max(0,tE)].he),exp_now:null,part:null,hour_exp:null,hour_label:""};
-  var bn="",tmin=lineDev(res,tE>=0?res.hours[tE].he:DAY0,past);
+  var nums={act:actC,exp:expC,thru:"as of "+clock(cut),exp_now:null,part:null,hour_exp:null,hour_label:""};
+  var bn="",tmin=lineDev(res,cut,past);
   var mins=rnd(Math.abs(tmin)),tm=mins>=60?Math.floor(mins/60)+" hr "+(mins%60)+" min":mins+" min",cls,head,mt;
   if(expC<0.5&&actC<0.5){cls="none";head="Nothing due yet";mt=runs.length?"first run at "+clock(runs[0].s):""}
   else if(diff>=0){cls="ahead";head="AHEAD +"+fmt(rnd(diff))+" cases";mt=mins>=1?"about "+tm+" ahead":""}
@@ -985,7 +995,7 @@ var SYNC={on:false,url:"",key:"",last:"",pend:{},timer:null,at:null,err:"",busy:
 function sHead(){var h={"apikey":SYNC.key,"Content-Type":"application/json"};if(/^eyJ/.test(SYNC.key))h.Authorization="Bearer "+SYNC.key;return h}
 function syncPush(kind,k,val){
   if(!SYNC.on)return;
-  SYNC.pend[kind+"|"+k]=val;clearTimeout(SYNC.timer);SYNC.timer=setTimeout(syncFlush,700);
+  SYNC.pend[kind+"|"+k]=val;clearTimeout(SYNC.timer);SYNC.timer=setTimeout(syncFlush,400);
 }
 async function syncFlush(){
   var keys=Object.keys(SYNC.pend);if(!keys.length||!SYNC.on)return;
@@ -1061,7 +1071,7 @@ async function syncInit(){
   }
   if(!S.planMig){sharePlans();S.planMig=1;save()}              // schedules loaded here before sharing existed
   setTimeout(function(){pullAll()},800);
-  await syncPull();setInterval(function(){if(!document.hidden)syncPull()},10000);   // shared entries every 10 s while on screen
+  await syncPull();setInterval(function(){if(!document.hidden)syncPull()},4000);   // shared entries every 4 s while on screen
 }
 
 // ---------- drawing
@@ -1357,7 +1367,7 @@ function buildSchedule(date){
     var runs=runsSorted(l,date);
     if(!runs.length){blocks+='<section class="card sl" id="ln-'+l+'"><div class="slh"><b class="sln">'+l+'</b><span class="sub">no run times in this schedule</span></div>'+untimedLine(l,date,all)+'</section>';pills+='<button class="chip" data-sline="'+l+'"><b>'+l+'</b><span>no times</span></button>';return}
     var ls=lineStatus(l,date,t),col=COL[ls.cls],res=engine(l,date),last=res.hours[NH-1];
-    var dueOf=function(ri){return res.dn[ri]!=null?last.A[ri]:(idx>=0?res.hours[idx].S[ri]:0)},
+    var cutS=dayCut(res,date),dueOf=function(ri){return dueAt(res,ri,cutS)},
         gm=res.runs.map(function(r,ri){return runMin(r,dueOf(ri)-last.A[ri])}),sm=applyBrk(gm,brkCredit(res.runs[0].s,Math.min(now,Math.max.apply(null,res.runs.map(pend)))));
     var T={need:0,due:0,made:0,min:0},nman=0,rows='',runmap=S.running[date+"|"+l]||{};
     res.runs.forEach(function(r,ri){
@@ -1370,13 +1380,13 @@ function buildSchedule(date){
         '<div class="stm">'+clock(r.s)+' &ndash; '+clock(pend(r))+'<small>'+(runHrs(r)?runHrs(r).toFixed(1)+' h':'')+(r.ps!=null&&Math.abs(r.ps-r.s)>0.01?' &middot; <span class="shifted">planned '+clock(r.ps)+' ('+(r.s>r.ps?'+':'-')+fmtMin(r.s-r.ps)+')</span>':'')+'</small></div>'+
         '<div class="sp"><span class="sw" style="background:'+c[1]+'"></span><b>'+esc(String(r.item).slice(-6))+'</b> '+esc((r.name||"").slice(0,46))+(cur?' <span class="tg">on now</span>':'')+(runmap[ri]!=null?' <span class="tg">running</span>':'')+'<div class="cbar thin"><i style="width:'+pc.toFixed(0)+'%;background:'+(dh!=null?'#4caf78':'var(--accent)')+'"></i></div></div>'+
         (function(){var rt=rateOf(l,r.item);if(!rt||rt.rate==null)return '';var d=r.std&&rt.cph?(r.std-rt.cph)/rt.cph:null;return '<div class="spd">Target speed <b>'+fmt(rt.rate)+' units/min</b>'+(rt.cph?' ('+fmt(rnd(rt.cph))+' cases/h)':'')+(d!=null&&Math.abs(d)>=0.05?' <span class="shifted">schedule uses '+fmt(rnd(r.std))+' cases/h</span>':'')+'</div>'})()+'<div class="sn"><small>RUN CASES</small>'+fmt(rnd(r.need))+'</div><div class="sn"><small>DUE NOW</small>'+fmt(rnd(due))+'</div>'+
-        '<div class="si"><small>MADE (TYPE)</small><input class="mcin" inputmode="decimal" placeholder="'+(made>0.5?fmt(rnd(made)):'cases made')+'" data-mcl="'+l+'" data-mcrun="'+ri+'" value="'+(hasM?rnd(S.mrun[mrKey(date,l,ri)]):'')+'">'+(hasM?'<div class="src man">manual &middot; '+Math.round(pc)+'% of run</div>':hasA?'<div class="src man">typed by hour &middot; '+Math.round(pc)+'% of run</div>':hasL?'<div class="src auto">from L2L &middot; '+Math.round(pc)+'% of run &middot; type to override</div>':'<div class="src">no count yet</div>')+'</div>'+
+        '<div class="si"><small>MADE (TYPE)</small><input class="mcin" inputmode="decimal" placeholder="'+(made>0.5?fmt(rnd(made)):'cases made')+'" data-mcl="'+l+'" data-mcrun="'+ri+'" data-k="mc|'+l+'|'+ri+'" value="'+(hasM?rnd(S.mrun[mrKey(date,l,ri)]):'')+'">'+(hasM?'<div class="src man">manual &middot; '+Math.round(pc)+'% of run</div>':hasA?'<div class="src man">typed by hour &middot; '+Math.round(pc)+'% of run</div>':hasL?'<div class="src auto">from L2L &middot; '+Math.round(pc)+'% of run &middot; type to override</div>':'<div class="src">no count yet</div>')+'</div>'+
         '<div class="sa">'+st+'</div>'+
         '<label class="sd"><input type="checkbox" data-mcl="'+l+'" data-mcdone="'+ri+'"'+(dh!=null?' checked':'')+'> Done</label>'+
         '<button class="sx'+(open?' on':'')+'" data-sx="'+date+'|'+l+'|'+ri+'" title="Hour by hour" aria-label="Hour by hour">&#9662;</button></div>'+
         (open?sxHours(l,date,res,ri,t):'');
     });
-    var td=T.made-T.due,tmn=lineDev(res,DAY0+60*(idx+1),now>DAY0+NH*60+120),bn="";
+    var td=T.made-T.due,tmn=lineDev(res,cutS,now>DAY0+NH*60+120),bn="";
     pills+='<button class="chip" data-sline="'+l+'" style="background:'+col[0]+';border-color:'+col[1]+'"><b>'+l+'</b><span style="color:'+col[1]+'">'+(ls.cls==="none"?'no counts':ls.cls==="ahead"?'ahead':ls.cls==="on"?'on target':'behind'+(tmn>=1?' '+fmtMin(tmn):''))+'</span></button>';
     blocks+='<section class="card sl" id="ln-'+l+'"><div class="slh"><b class="sln">'+l+'</b><span class="pl" style="background:'+col[0]+';color:'+col[1]+'">'+esc(ls.head)+'</span><span class="sub">'+esc(ls.mt)+'</span><span class="slr">made <b>'+fmt(rnd(T.made))+'</b> of <b>'+fmt(rnd(T.due))+'</b> due now &middot; '+fmt(rnd(T.need))+' for the day'+(nman?' &middot; '+nman+' manual':'')+'</span>'+
       (function(){var lx=laborDay(date,l);if(!lx)return '';return '<div class="lbchip '+(lx.crews>1?'lb2':lx.ot>0.01?'lbo':'lbr')+'" data-lbd="'+date+'|'+l+'">Labor <b>$'+fmt(rnd(lx.cost))+'</b> &middot; '+lx.crew+' ppl &middot; '+lx.paid.toFixed(1)+' paid h'+(lx.crews>1?' &middot; 2 shifts':lx.ot>0.01?' &middot; OT '+lx.ot.toFixed(1)+' h':'')+'</div>'})()+'<div class="shl"><label>Line started <input type="time" step="60" data-shl="'+l+'" data-shri="0" value="'+hhmm(res.runs[0].s)+'"></label>'+(S.off[date+'|'+l]?'<span class="tg">schedule shifted</span><button class="lk" data-shreset="'+l+'|all">back to plan</button>':'<span class="sub">planned '+clock(res.runs[0].s)+'</span>')+'</div></div>'+rows+
@@ -1384,7 +1394,7 @@ function buildSchedule(date){
   });
   if(!any)return h+'<div class="card note-card">No schedule for '+pretty(date)+'.</div>';
   var nc=(blocks.match(/class="card sl"/g)||[]).length;h+='<div class="jump"><span class="lab">LINES</span>'+pills+'</div><div class="cols" style="--n:'+nc+'">'+blocks+'</div>';
-  h+='<div class="sub" style="margin:8px 0">"Due now" counts only hours that have finished. A run total you type is spread over the hours that product was scheduled, so every view agrees with it. L2L counts are used automatically wherever nothing was typed. A run ticked Done owes nothing.</div>';
+  h+='<div class="sub" style="margin:8px 0">"Due now" runs to the current minute while counts are coming in for this hour; if nothing has been counted yet this hour, it stops at the start of the hour. A run total you type is spread over the hours that product was scheduled, so every view agrees with it. L2L counts are used automatically wherever nothing was typed. A run ticked Done owes nothing.</div>';
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-mcclear="day">Clear manual counts, all lines this day</button><button class="btn" data-mcclear="all">Clear ALL manual counts</button></div>';
   return h;
 }
@@ -1649,17 +1659,87 @@ function buildInsights(){
   var r2=dmReport(L),m0=r2.indexOf('<div class="rh2"><b>My metrics');
   return h+(DM.view==="build"||LT.build?dmBuild():'')+(m0>=0?r2.slice(m0):'');
 }
+// ---------- Lite = manager view: are we on track? done / left, what is running, speed notes
+function mgrLine(l,d){
+  var runs=runsSorted(l,d);if(!runs.length)return null;
+  var res=engine(l,d),now=nowRel(d),live=now>=DAY0-60&&now<=DAY0+NH*60+120,past=now>DAY0+NH*60+120,idx=Math.min(NH-1,Math.floor((now-DAY0)/60)-1),last=res.hours[NH-1].A;
+  var need=0,made=0,left=0,doneN=0;
+  runs.forEach(function(r,i){need+=r.need;made+=last[i];if(res.dn[i]!=null)doneN++;else left+=Math.max(0,r.need-last[i])});
+  var wb=dayWb(l,d);if(made<0.5&&wb>0){made=wb;left=Math.max(0,need-wb)}   // a past day with no hourly counts: use the workbook's CASES MFG.
+  var dev=lineDev(res,dayCut(res,d),past),end=Math.max.apply(null,runs.map(pend));
+  var cur=-1,nxt=-1,rk=S.running[d+"|"+l]||{};
+  runs.forEach(function(r,i){if(cur<0&&res.dn[i]==null&&now>=r.s&&now<pend(r))cur=i});
+  Object.keys(rk).forEach(function(i){if(res.dn[+i]==null)cur=+i});
+  runs.forEach(function(r,i){if(nxt<0&&i!==cur&&res.dn[i]==null&&r.s>now)nxt=i});
+  var ls=lineStatus(l,d,thr());
+  return {l:l,d:d,runs:runs,res:res,need:need,made:made,left:left,doneN:doneN,dev:dev,end:end,eta:end+Math.max(-120,dev),cur:cur,nxt:nxt,ls:ls,live:live,past:past,now:now,finished:left<0.5||doneN===runs.length};
+}
+function mgrNotes(l,d,runs){   // speed notes for the products on this line-day, newest first
+  var seen={},o=[];runs.forEach(function(r){var k=k6(r.item);if(seen[k])return;seen[k]=1;var n=(S.rnote||{})[l+"|"+k];if(n&&(n.sug||n.why))o.push({k:k,name:r.name,n:n})});
+  return o.sort(function(a,b){return (b.n.at||0)-(a.n.at||0)});
+}
+function buildMgrToday(date){
+  if(!date)return '<div class="card note-card">No schedule loaded yet.</div>';
+  var L=TRACKED.map(function(l){return mgrLine(l,date)}).filter(Boolean);
+  if(!L.length)return '<div class="card note-card">Nothing scheduled on '+pretty(date)+'.</div>';
+  var T={need:0,made:0,left:0,behind:0},wk=mgrWeekTotals(date);
+  L.forEach(function(x){T.need+=x.need;T.made+=x.made;T.left+=x.left;if(x.dev>=1&&!x.finished)T.behind++});
+  var pc=T.need?Math.min(100,100*T.made/T.need):0;
+  var h='<div class="mtop"><div class="mbig"><span class="lab">TODAY &middot; '+dayname(date)+' '+pretty(date).slice(0,5)+'</span><b>'+Math.round(pc)+'% done</b><div class="mbar"><i style="width:'+pc.toFixed(1)+'%"></i></div><span>'+fmt(rnd(T.made))+' of '+fmt(rnd(T.need))+' cases made &middot; <b>'+fmt(rnd(T.left))+' left</b></span></div>'+
+    '<div class="mkp"><span class="lab">LINES BEHIND</span><b class="'+(T.behind?'bad':'ok')+'">'+T.behind+' of '+L.length+'</b></div>'+
+    '<div class="mkp"><span class="lab">THIS WEEK</span><b>'+(wk.need?Math.round(100*wk.made/wk.need):0)+'% done</b><span>'+fmt(rnd(wk.left))+' cases left</span></div></div>';
+  h+='<div class="mgrid">'+L.map(function(x){
+    var cls=x.finished?'ok':x.dev>=1?(x.ls.cls==="on"?'warn':'bad'):'ok',pcl=x.need?Math.min(100,100*x.made/x.need):0,r=x.cur>=0?x.runs[x.cur]:null,nx=x.nxt>=0?x.runs[x.nxt]:null;
+    var stat=x.finished?'Done for the day':x.ls.cls==="none"&&x.made<0.5?'Not started':(Math.abs(x.dev)<1?'On schedule':(x.dev>0?fmtMin(x.dev)+' behind':fmtMin(-x.dev)+' ahead'));
+    var h2='<div class="card mline m-'+cls+'"><div class="mh"><b>'+x.l+'</b><span class="mst">'+stat+'</span></div>';
+    h2+='<div class="mbar sm"><i style="width:'+pcl.toFixed(1)+'%"></i></div><div class="mrow"><span><b>'+fmt(rnd(x.made))+'</b> of '+fmt(rnd(x.need))+' made ('+Math.round(pcl)+'%)</span><span><b>'+fmt(rnd(x.left))+'</b> left</span></div>';
+    h2+='<div class="mrow sub"><span>'+x.doneN+' of '+x.runs.length+' runs done</span><span>'+(x.finished?'':'finish ~'+clock(x.eta)+(Math.abs(x.dev)>=1?' (plan '+clock(x.end)+')':''))+'</span></div>';
+    if(r){var i=x.cur,mr=x.res.hours[NH-1].A[i],rp=r.need?Math.min(100,100*mr/r.need):0,rt=rateOf(x.l,r.item);
+      h2+='<div class="mnow"><span class="lab">RUNNING NOW</span><div><b>'+esc(k6(r.item))+'</b> '+esc((r.name||'').slice(0,40))+'</div><div class="mbar xs"><i style="width:'+rp.toFixed(1)+'%"></i></div><div class="mrow sub"><span>'+fmt(rnd(mr))+' of '+fmt(rnd(r.need))+' cases</span><span>'+clock(r.s)+' &ndash; '+clock(pend(r))+'</span></div>'+(rt&&rt.rate!=null?'<div class="sub">target speed '+fmt(rt.rate)+' units/min'+(r.std&&rt.cph&&Math.abs(r.std/rt.cph-1)>=0.05?' &middot; <span class="shifted">schedule uses '+fmt(rnd(r.std))+' cases/h vs '+fmt(rnd(rt.cph))+'</span>':'')+'</div>':'')+'</div>'}
+    if(nx)h2+='<div class="mnext"><span class="lab">'+(r?'NEXT':'UP NEXT')+'</span> '+clock(nx.s)+' &middot; <b>'+esc(k6(nx.item))+'</b> '+esc((nx.name||'').slice(0,34))+'</div>';
+    var ns=mgrNotes(x.l,date,x.runs);
+    h2+='<div class="mnotes"><span class="lab">SPEED NOTES</span>'+(ns.length?ns.slice(0,3).map(function(q){return '<div class="mnote"><b>'+esc(q.k)+'</b> '+(q.n.sug?'<span class="tg">change</span> '+esc(q.n.sug):'')+(q.n.why?(q.n.sug?'<br>':'')+'<span class="tg why">why not at speed</span> '+esc(q.n.why):'')+'</div>'}).join('')+(ns.length>3?'<div class="sub">+'+(ns.length-3)+' more on Full view &rarr; Line speeds</div>':''):'<div class="sub">none for today\'s products</div>')+
+      (r?'<button class="lk" data-mnote="'+x.l+'|'+k6(r.item)+'">'+(((S.rnote||{})[x.l+"|"+k6(r.item)])?'edit':'add')+' note for '+esc(k6(r.item))+'</button>':'')+'</div>';
+    return h2+'</div>'}).join('')+'</div>';
+  return h;
+}
+function mgrWeekTotals(date){var mon=mondayOf(date),o={need:0,made:0,left:0};for(var i=0;i<7;i++){var d=addDays(mon,i);TRACKED.forEach(function(l){var x=mgrLine(l,d);if(x){o.need+=x.need;o.made+=x.made;o.left+=x.left}})}return o}
+function buildMgrWeek(date){
+  var mon=mondayOf(date||opDay()),days=[0,1,2,3,4,5,6].map(function(i){return addDays(mon,i)}),today=opDay(),T={need:0,made:0,left:0};
+  var h='<div class="mtop"><div class="mbig"><span class="lab">WEEK OF '+pretty(mon).slice(0,5)+'</span>',rows='',col=days.map(function(){return {need:0,made:0}});
+  TRACKED.forEach(function(l){var xs=days.map(function(d){return mgrLine(l,d)});if(!xs.some(Boolean))return;var t={need:0,made:0,left:0};
+    rows+='<tr><td class="ln"><b>'+l+'</b></td>'+xs.map(function(x,i){if(!x)return '<td class="c-none"></td>';t.need+=x.need;t.made+=x.made;t.left+=x.left;col[i].need+=x.need;col[i].made+=x.made;
+      var p=x.need?100*x.made/x.need:0,fut=days[i]>today,isT=days[i]===today&&!x.finished,cl=fut?'c-mut':isT?(x.dev<1?'c-ok':x.dev<60?'c-warn':'c-bad'):p>=95?'c-ok':p>=85?'c-warn':'c-bad';   // today is judged on schedule, not on the whole day
+      return '<td class="'+cl+'" data-fday="'+days[i]+'" style="cursor:pointer"><b style="display:inline">'+(fut?fmt(rnd(x.need)):Math.round(p)+'%')+'</b><span class="sub" style="display:block">'+(fut?'planned':isT?(Math.abs(x.dev)<1?'on schedule':fmtMin(Math.abs(x.dev))+(x.dev>0?' behind':' ahead')):fmt(rnd(x.left))+' left')+'</span></td>'}).join('')+
+      '<td><b style="display:inline">'+(t.need?Math.round(100*t.made/t.need):0)+'%</b><span class="sub" style="display:block">'+fmt(rnd(t.left))+' left</span></td></tr>';
+    T.need+=t.need;T.made+=t.made;T.left+=t.left});
+  var pc=T.need?Math.min(100,100*T.made/T.need):0;
+  h+='<b>'+Math.round(pc)+'% done</b><div class="mbar"><i style="width:'+pc.toFixed(1)+'%"></i></div><span>'+fmt(rnd(T.made))+' of '+fmt(rnd(T.need))+' cases &middot; <b>'+fmt(rnd(T.left))+' left</b></span></div></div>';
+  if(!rows)return h+'<div class="card note-card">Nothing scheduled this week.</div>';
+  h+='<div class="card tw"><table class="ov"><tr><th>LINE</th>'+days.map(function(d){return '<th'+(d===today?' class="now"':'')+'>'+dayname(d)+' '+pretty(d).slice(0,5)+'</th>'}).join('')+'<th>WEEK</th></tr>'+rows+
+    '<tr><td class="ln">ALL</td>'+col.map(function(c,i){return c.need?'<td><b style="display:inline">'+(days[i]>today?fmt(rnd(c.need)):Math.round(100*c.made/c.need)+'%')+'</b></td>':'<td></td>'}).join('')+'<td><b style="display:inline">'+Math.round(pc)+'%</b></td></tr></table></div>';
+  h+='<div class="leg" style="margin:8px 2px"><span class="c-ok">95%+ made</span><span class="c-warn">85-95%</span><span class="c-bad">under 85%</span><span class="c-mut">later this week (planned cases)</span></div>';
+  // all speed notes on this week's products
+  var seen={},ns=[];days.forEach(function(d){TRACKED.forEach(function(l){allRunsOf(l,d).forEach(function(r){var k=l+"|"+k6(r.item);if(seen[k])return;seen[k]=1;var n=(S.rnote||{})[k];if(n&&(n.sug||n.why))ns.push({l:l,k:k6(r.item),name:r.name,n:n})})})});
+  ns.sort(function(a,b){return (b.n.at||0)-(a.n.at||0)});
+  h+='<h3 class="gh">Speed notes for this week\'s products</h3>'+(ns.length?'<div class="card" style="padding:4px 14px">'+ns.map(function(q){return '<div class="mnote" style="padding:8px 0;border-top:1px solid var(--line)"><span class="pl c-mut">'+q.l+'</span> <b>'+esc(q.k)+'</b> '+esc((q.name||'').slice(0,36))+(q.n.sug?'<div><span class="tg">change</span> '+esc(q.n.sug)+'</div>':'')+(q.n.why?'<div><span class="tg why">why not at speed</span> '+esc(q.n.why)+'</div>':'')+(q.n.at?'<div class="sub">'+new Date(q.n.at).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})+'</div>':'')+'</div>'}).join('')+'</div>':'<div class="card note-card">No speed notes yet. Add them from a line card (Today) or on Full view &rarr; Line speeds.</div>');
+  return h;
+}
+function noteDialog(l,k){var n=(S.rnote||{})[l+"|"+k]||{},rt=rateOf(l,k);
+  modal('<div style="display:flex;justify-content:space-between;align-items:center"><h3>'+l+' &middot; '+esc(k)+'</h3><button class="btn" data-close="1">Close</button></div><div class="sub" style="margin-bottom:8px">'+esc(rt?rt.name:'')+(rt&&rt.rate!=null?' &middot; target '+fmt(rt.rate)+' units/min':'')+'</div>'+
+    '<div class="spt"><label>SUGGESTED SPEED CHANGE<textarea rows="3" id="mnSug">'+esc(n.sug||'')+'</textarea></label><label>WHY WE ARE NOT RUNNING AT THIS SPEED<textarea rows="3" id="mnWhy">'+esc(n.why||'')+'</textarea></label></div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" data-mnsave="'+l+'|'+k+'">Save</button></div>')}
 var LAST={t:"",m:""};function sigNow(){return tab+"|"+curDate()+"|"+LT.wk+"|"+LT.ins+"|"+LT.line+"|"+SP.line+"|"+LB.wk+"|"+TX.m+"|"+DM.view+"|"+DM.sec+"|"+FS.sec+"|"+TR.sec}
 function render(){
   rT=null;
   var ae=document.activeElement,fk=null,fpos=0;
   if(ae&&ae.dataset&&ae.dataset.k){fk=ae.dataset.k;try{fpos=ae.selectionStart}catch(e){}}
   var date=curDate(),t=thr(),th="";
-  (LITE?[["Today",""],["Week",""],["Insights",""]]:[["Board",""],["Schedule",""],["Line speeds",""],["Labor",""],["Trends"," sep"],["Full schedule",""],["Demand",""]]).forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
+  (LITE?[["Today",""],["Week",""]]:[["Board",""],["Schedule",""],["Line speeds",""],["Labor",""],["Trends"," sep"],["Full schedule",""],["Demand",""]]).forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
   if(th!==LAST.t){$("tabs").innerHTML=th;LAST.t=th}
   var h="";
-  if(tab==="Today")h=buildToday(date);
-  else if(tab==="Week")h=buildWeek(date);
+  if(tab==="Today")h=LITE?buildMgrToday(date):buildToday(date);
+  else if(tab==="Week")h=LITE?buildMgrWeek(date):buildWeek(date);
   else if(tab==="Insights")h=buildInsights();
   else if(tab==="Trends")h=buildTrends2();
   else if(tab==="Demand")h=buildDemand();
@@ -1682,9 +1762,10 @@ function statusLabel(){
   if(pulling)txt="L2L: checking...";
   else if(l2lErr&&!feedUpdated){cls="bad";txt="L2L problem"}
   else if(l2lErr){cls="warn";txt="L2L "+hm(feedUpdated)+" (problem)"}
-  else if(l2lAt){cls="ok";txt="L2L "+hm(feedUpdated)}
+  else if(l2lAt){var fa=feedUpdated?(Date.now()-new Date(feedUpdated.replace(" ","T")).getTime())/60000:0;
+    if(fa>15&&fa<1440*3){cls="warn";txt="L2L "+hm(feedUpdated)+" · "+fmtMin(fa)+" old"}else{cls="ok";txt="L2L "+hm(feedUpdated)}}
   else txt="L2L: no data yet";
-  p.className="stat l2l";p.lastChild.textContent=txt;
+  p.className="stat l2l"+(cls?" "+cls:"");p.lastChild.textContent=txt;
   var d=curDate(),t=[],miss=Object.keys(MISSING[d]||{});
   if(l2lErr)t.push([1,"Problem: "+l2lErr]);
   if(l2lSrc==="live")t.push([0,"L2L source: pulled live from L2L just now (Refresh L2L pulls again)."]);
@@ -1865,23 +1946,30 @@ function lineDev(res,cut,over){   // over = the plan day is finished: stop the c
   if(made>pc+0.5){a=cut;b=Math.max(hi,cut);if(P(b)<made)return -(b-cut);for(k=0;k<60;k++){m=(a+b)/2;if(P(m)>=made)b=m;else a=m}return -(b-cut)}
   return 0;
 }
+
+// "Due now" point in time. While counts are coming in for the current hour (L2L posts as it goes, or someone typed one),
+// due runs up to this minute; otherwise it stops at the start of the current hour so an hour nobody has entered yet
+// is not counted against the line. Finished days use the whole day.
+function dayCut(res,date){var now=nowRel(date);if(now>DAY0+NH*60+120)return DAY0+NH*60;if(now<=DAY0)return DAY0;
+  var h=Math.min(NH-1,Math.floor((now-DAY0)/60));return res.hours[h].prods.some(function(q){return q.act!=null})?Math.min(now,DAY0+NH*60):DAY0+60*h}
+function dueAt(res,ri,cut){var r=res.runs[ri];return res.dn[ri]!=null?res.hours[NH-1].A[ri]:Math.min(r.need,r.need*prodFrac(r,-1e9,cut))}
 function runMin(r,cases){return r.need>0?cases*runHrs(r)/r.need*60:0}      // minutes of line time that many cases represent
 function fsToday(){
   var d=opDay(),now=nowRel(d),idx=Math.min(NH-1,Math.floor((now-DAY0)/60)-1),P={},LM={},any=false,BRK=0;
   TRACKED.forEach(function(l){
     if((FS.line!=="ALL"&&l!==FS.line)||!runsSorted(l,d).length)return;
     any=true;var res=engine(l,d),last=res.hours[NH-1];
-    var dueOf=function(ri){return res.dn[ri]!=null?last.A[ri]:(idx>=0?res.hours[idx].S[ri]:0)},   // a run marked complete is closed: nothing is owed on it
+    var cutF=dayCut(res,d),dueOf=function(ri){return dueAt(res,ri,cutF)},   // a run marked complete is closed: nothing is owed on it
     gm=res.runs.map(function(r,ri){return runMin(r,dueOf(ri)-last.A[ri])}),sm=applyBrk(gm,brkCredit(res.runs[0].s,Math.min(now,Math.max.apply(null,res.runs.map(pend)))));BRK=BRK+(brkNote(gm,sm)?gm.reduce(function(a,x){return a+(x>0?x:0)},0)-sm.reduce(function(a,x){return a+(x>0?x:0)},0):0);
     res.runs.forEach(function(r,ri){var k=k6(r.item)||r.item,p=P[k]=P[k]||{name:r.name,day:0,made:0,now:0,min:0,lines:{}},due=dueOf(ri),mn=sm[ri];
-      p.day+=r.need;p.made+=last.A[ri];p.now+=due;p.min+=mn;p.lines[l]=1});LM[l]=lineDev(res,DAY0+60*(idx+1))});
+      p.day+=r.need;p.made+=last.A[ri];p.now+=due;p.min+=mn;p.lines[l]=1});LM[l]=lineDev(res,cutF)});
   var h='';
   if(!any)return {any:false,h:'<div class="card note-card">Nothing is scheduled with times for today ('+pretty(d)+'), so there is no live compliance. Use This week or Last 4 weeks for finished days.</div>'};
   var ks=Object.keys(P),T={day:0,made:0,now:0};ks.forEach(function(k){T.day+=P[k].day;T.made+=P[k].made;T.now+=P[k].now});
   ks.sort(function(a,b){return (P[b].now-P[b].made)-(P[a].now-P[a].made)});
   var col=function(p){return p>=95?"#4caf78":p>=85?"#e8b93c":"#d9665a"};
   var pace=T.now>0?100*T.made/T.now:null;
-  h+='<div class="card" style="padding:12px 16px;margin-bottom:10px"><div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><b style="font-size:26px">'+(pace==null?'&ndash;':pace.toFixed(0)+'%')+'</b><span>of what should be made by now ('+fmt(rnd(T.made))+' of '+fmt(rnd(T.now))+' cases)</span></div>'+(pace!=null?'<div class="cbar" style="margin-top:8px"><i style="width:'+Math.min(100,pace)+'%;background:'+col(pace)+'"></i></div>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+Object.keys(LM).map(function(l){var m=LM[l];return '<span class="tg" style="font-size:13px;padding:4px 12px;'+(m>0.5?'background:#fadcd8;color:#8a2a20':'background:#e2f4e6;color:#1b5e32')+'"><b>'+l+'</b> '+(Math.abs(m)<0.5?'on pace':fmtMin(m)+(m>0?' behind':' ahead'))+'</span>'}).join("")+'</div><div class="sub" style="margin-top:6px">Line chips = time behind schedule on the clock: how far back in the plan the cases made would put you, counting the scheduled changeover gaps between runs. Product column = that product\'s own run time (cases behind / its run rate), so the products do not add up to the line. Whole day: '+fmt(rnd(T.made))+' of '+fmt(rnd(T.day))+' scheduled ('+(T.day>0?(100*T.made/T.day).toFixed(0):0)+'%). "By now" counts completed hours only, as of '+clock(now)+'.</div></div>';
+  h+='<div class="card" style="padding:12px 16px;margin-bottom:10px"><div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><b style="font-size:26px">'+(pace==null?'&ndash;':pace.toFixed(0)+'%')+'</b><span>of what should be made by now ('+fmt(rnd(T.made))+' of '+fmt(rnd(T.now))+' cases)</span></div>'+(pace!=null?'<div class="cbar" style="margin-top:8px"><i style="width:'+Math.min(100,pace)+'%;background:'+col(pace)+'"></i></div>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+Object.keys(LM).map(function(l){var m=LM[l];return '<span class="tg" style="font-size:13px;padding:4px 12px;'+(m>0.5?'background:#fadcd8;color:#8a2a20':'background:#e2f4e6;color:#1b5e32')+'"><b>'+l+'</b> '+(Math.abs(m)<0.5?'on pace':fmtMin(m)+(m>0?' behind':' ahead'))+'</span>'}).join("")+'</div><div class="sub" style="margin-top:6px">Line chips = time behind schedule on the clock: how far back in the plan the cases made would put you, counting the scheduled changeover gaps between runs. Product column = that product\'s own run time (cases behind / its run rate), so the products do not add up to the line. Whole day: '+fmt(rnd(T.made))+' of '+fmt(rnd(T.day))+' scheduled ('+(T.day>0?(100*T.made/T.day).toFixed(0):0)+'%). "By now" = due up to this minute while counts are coming in for this hour (otherwise the start of the hour), as of '+clock(now)+'.</div></div>';
   var rows=ks.map(function(k){var p=P[k],pc=p.now>0?100*p.made/p.now:null,sh=p.now-p.made;
     return '<tr><td><b>'+esc(p.name.slice(0,48))+'</b><div class="sub">'+esc(k)+' &middot; '+Object.keys(p.lines).join(", ")+'</div></td><td style="min-width:160px">'+(pc==null?'<span class="sub">not started</span>':'<div class="cbar"><i style="width:'+Math.min(100,pc)+'%;background:'+col(pc)+'"></i></div>')+'</td><td class="r"><b>'+(pc==null?'&ndash;':pc.toFixed(0)+'%')+'</b></td><td class="r">'+fmt(rnd(p.made))+' of '+fmt(rnd(p.now))+'</td><td class="r">'+fmt(rnd(p.day))+'</td><td class="r" style="color:'+(sh>0.5?'var(--badfg)':'var(--okfg)')+'">'+(p.now<=0?'':(sh>0.5?'-'+fmt(rnd(sh)):'+'+fmt(rnd(-sh))))+'</td><td class="r" style="font-weight:700;color:'+(p.min>0.5?'var(--badfg)':'var(--okfg)')+'">'+(p.now<=0?'':(Math.abs(p.min)<0.5?'on pace':fmtMin(p.min)+(p.min>0?'':' ahead')))+'</td></tr>'}).join("");
   h+='<div class="sub" style="margin-bottom:6px">Biggest gaps first. Green 95%+, amber 85-95%, red under 85%. Counts come from L2L and anything typed on the Manual counts tab.</div><div class="card fs tw"><table><tr><th>PRODUCT</th><th></th><th class="r">ON PACE</th><th class="r">MADE OF DUE BY NOW</th><th class="r">DAY TOTAL</th><th class="r">CASES BEHIND</th><th class="r">TIME BEHIND</th></tr>'+rows+'</table></div>';
@@ -1909,7 +1997,8 @@ function fsCompliance(st,today){
   if(ks.length>12)h+='<details style="margin-bottom:8px"><summary class="sub" style="cursor:pointer">Show the other '+(ks.length-12)+' products</summary><div class="card fs tw">'+head+ks.slice(12).map(row).join("")+'</table></div></details>';
   return h;
 }
-var MC={line:"MP4"};
+var MC={line:"MP4"},MCT=null;
+function mcSame(t){var l=t.dataset.mcl||MC.line,k=mrKey(curDate(),l,+t.dataset.mcrun),v=String(t.value).replace(/[^0-9.]/g,"");return v===""?!(k in S.mrun):(k in S.mrun)&&Math.round(parseFloat(v))===S.mrun[k]}
 function mrKey(d,l,ri){return d+"|"+l+"|"+ri}
 function mcClearRun(d,l,ri){
   for(var h=0;h<NH;h++){var k=akey(d,l,h,ri);if(k in S.acts){delete S.acts[k];syncPush("a",k,null)}}
@@ -2054,7 +2143,7 @@ function onFile(f){
   fr.readAsArrayBuffer(f);
 }
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-lwk],[data-lins],[data-lln],[data-lbuild],[data-txm],[data-txx],[data-hcall],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
+  var t=e.target.closest("[data-usel2l],[data-usel2lrun],[data-mcline],[data-mcclear],[data-fday],[data-fsec],[data-trsec],[data-dmsec],[data-sx],[data-sline],[data-spl],#bRates,[data-lbw],[data-lbd],[data-mnote],[data-mnsave],[data-lwk],[data-lins],[data-lln],[data-lbuild],[data-txm],[data-txx],[data-hcall],[data-lbsave],[data-lbclr],[data-shreset],[data-dmp],[data-dmt],[data-dmrk],[data-dmgall],[data-cmsave],[data-cmdel],[data-cmedit],[data-cmnew],[data-csv],[data-print],[data-hsel],[data-hnav],[data-hnow],[data-shsel],[data-gline],[data-tab],[data-run],[data-chips],[data-close],#bLoad,#bShare,#bPull,#bUpc,#saveUpc,#bTr,#bExp,#bSet,#l2lpill,#dPrev,#dNext");if(!t)return;
   if(t.dataset.mcl)MC.line=t.dataset.mcl;
   if(t.dataset.dmp){dmOpenProd(t.dataset.dmp);return}
   if(t.dataset.dmt){DM.view=t.dataset.dmt;if(DM.view!=="build")DM.bl=DM.view;render();return}
@@ -2079,6 +2168,9 @@ document.addEventListener("click",function(e){
   if(t.dataset.lins){LT.ins=t.dataset.lins;LT.build=0;if(DM.view==="build")DM.view=LT.line;render();window.scrollTo(0,0);return}
   if(t.dataset.lln){liteLine(t.dataset.lln);render();return}
   if(t.dataset.lbuild){LT.build=1;render();return}
+  if(t.dataset.mnote){var mp=t.dataset.mnote.split("|");noteDialog(mp[0],mp[1]);return}
+  if(t.dataset.mnsave){var mk=t.dataset.mnsave,mv={sug:$("mnSug").value.trim(),why:$("mnWhy").value.trim(),at:Date.now()};S.rnote=S.rnote||{};
+    if(!mv.sug&&!mv.why){delete S.rnote[mk];syncPush("w",mk,null)}else{S.rnote[mk]=mv;syncPush("w",mk,mv)}save();closeModal();render();toast("Note saved for every device");return}
   if(t.dataset.lbw){LB.wk=addDays(LB.wk,+t.dataset.lbw);render();return}
   if(t.dataset.lbd){var lp=t.dataset.lbd.split("|");labDialog(lp[0],lp[1]);return}
   if(t.dataset.lbsave){var sk=t.dataset.lbsave,o={};document.querySelectorAll("#modal [data-lba]").forEach(function(i){var v=i.value.trim();if(v==="")return;o[i.dataset.lba]=i.dataset.lba==="note"?v:+v});
@@ -2098,6 +2190,7 @@ document.addEventListener("click",function(e){
   if(t.dataset.fsec){FS.sec=t.dataset.fsec;render();window.scrollTo(0,0);return}
   if(t.dataset.trsec){TR.sec=t.dataset.trsec;render();return}
   if(t.dataset.dmsec){DM.sec=t.dataset.dmsec;render();return}
+  if(t.dataset.fday&&LITE){$("date").value=t.dataset.fday;tab="Today";applyAll();render();window.scrollTo(0,0);return}
   if(t.dataset.fday){$("date").value=t.dataset.fday;FS.sec="day";applyAll();render();window.scrollTo(0,0);return}
   if(t.dataset.hsel!=null){SEL[CURSEL.k]=+t.dataset.hsel;render();return}
   if(t.dataset.hnav){SEL[CURSEL.k]=Math.max(0,Math.min(NH-1,CURSEL.h+(+t.dataset.hnav)));render();return}
@@ -2125,8 +2218,9 @@ document.addEventListener("input",function(e){
   if(t.dataset.act){var v=t.value.replace(/[^0-9.]/g,"");if(v!==t.value)t.value=v;var f=parseFloat(v);
     if(v==="")delete S.acts[t.dataset.act];else if(!isNaN(f))S.acts[t.dataset.act]=f;else return;
     var ap=t.dataset.act.split("|"),mk2=ap[0]+"|"+ap[1]+"|"+ap[3];if(S.mrun&&mk2 in S.mrun){delete S.mrun[mk2];syncPush("m",mk2,null)}
-    syncPush("a",t.dataset.act,v===""?null:f);save();later(1100)}
+    syncPush("a",t.dataset.act,v===""?null:f);save();later(600)}
   else if(t.dataset.note){if(t.value.trim())S.notes[t.dataset.note]=t.value;else delete S.notes[t.dataset.note];syncPush("n",t.dataset.note,t.value.trim()?t.value:null);save()}
+  else if(t.dataset.mcrun!=null){var mt=t;clearTimeout(MCT);MCT=setTimeout(function(){if(mcSame(mt))return;MC.line=mt.dataset.mcl||MC.line;mcSetRun(curDate(),MC.line,+mt.dataset.mcrun,mt.value);applyAll();render()},500)}
   else if(t.dataset.k==="dmq"){DM.q=t.value;later(300)}
   else if(t.dataset.k==="spq"){SP.q=t.value;later(300)}
   else if(t.dataset.rn){var rp=t.dataset.rn.split("|"),rk=rp[0]+"|"+rp[1],nv=Object.assign({},(S.rnote||{})[rk]||{});nv[rp[2]]=t.value;nv.at=Date.now();
@@ -2146,7 +2240,7 @@ document.addEventListener("change",function(e){
   if(t.id==="useL2L"){S.useL2L=t.checked?1:0;syncPush("s","useL2L",S.useL2L);save();applyAll();render();return}
   if(t.dataset.shl){var sm2=shiftMin(t.value);if(sm2==null)return;setShift(curDate(),t.dataset.shl,+t.dataset.shri,sm2);applyAll();render();return}
   if(t.dataset.mcl)MC.line=t.dataset.mcl;
-  if(t.dataset.mcrun!=null){mcSetRun(curDate(),MC.line,+t.dataset.mcrun,t.value);applyAll();render();return}
+  if(t.dataset.mcrun!=null){clearTimeout(MCT);if(mcSame(t))return;mcSetRun(curDate(),MC.line,+t.dataset.mcrun,t.value);applyAll();render();return}
   if(t.dataset.mcdone!=null){var md=curDate(),mri=+t.dataset.mcdone,mkey=md+"|"+MC.line+"|"+mri;
     if(t.checked){var mres=engine(MC.line,md),mr=mres.runs[mri],mnow=nowRel(md),mh=mnow<NH*60+DAY0?Math.min(NH-1,Math.max(0,Math.floor((mnow-DAY0)/60))):Math.min(NH-1,Math.max(0,Math.floor((mr.e-DAY0)/60))),msh=Math.round(mr.need-mres.hours[NH-1].A[mri]);
       if(msh>0&&!confirm("Mark this run as completed? It is "+fmt(msh)+" cases short of "+fmt(rnd(mr.need))+" and will be recorded as SHORT."))  {t.checked=false;return}
@@ -2217,12 +2311,12 @@ function restore(js){
   });
   save();applyAll();render();
 }
-var preSnap=null;
+var preSnap=null,MCSNAP=null;document.addEventListener("focusin",function(e){if(e.target.dataset&&e.target.dataset.mcrun!=null&&!MCSNAP)MCSNAP=snap()});
 function undoWatch(e){
   var t=e.target,ds=t&&t.dataset;if(!ds)return;
   var lbl=ds.mcrun!=null?"Count saved":ds.mcdone!=null||ds.done?"Run status changed":ds.mcclear?"Manual counts cleared":ds.shl!=null||ds.shreset!=null?"Start time changed":ds.usel2l!=null||ds.usel2lrun!=null?"L2L number used":null;
   if(!lbl)return;
-  var before=snap();
+  var before=(ds.mcrun!=null&&MCSNAP)?MCSNAP:snap();MCSNAP=null;   // a run total is applied while typing, so undo goes back to before the box was touched
   setTimeout(function(){if(snap()!==before)toast(lbl,function(){restore(before)})},60);
 }
 document.addEventListener("change",undoWatch,true);
@@ -2265,7 +2359,7 @@ document.addEventListener("keydown",function(e){
   if(k==="/"){e.preventDefault();$("q").focus();return}
   if(k==="["||k==="]"){$(k==="["?"dPrev":"dNext").click();return}
   if(/^[1-9]$/.test(k)&&TRACKED[+k-1]){if(tab!==(LITE?"Today":"Schedule"))go(LITE?"Today":"Schedule");var le=document.getElementById("ln-"+TRACKED[+k-1]);if(le)le.scrollIntoView({behavior:RM?"auto":"smooth",block:"start"});return}
-  var map=LITE?{t:"Today",w:"Week",i:"Insights",s:"Today"}:{b:"Board",t:"Trends",f:"Full schedule",d:"Demand",s:"Schedule",l:"Line speeds",c:"Labor"};
+  var map=LITE?{t:"Today",w:"Week",s:"Today"}:{b:"Board",t:"Trends",f:"Full schedule",d:"Demand",s:"Schedule",l:"Line speeds",c:"Labor"};
   if(map[k.toLowerCase()]){go(map[k.toLowerCase()]);return}
   if(k==="u"&&undoFn){var f2=undoFn;undoFn=null;$("toast").classList.remove("on");f2();toast("Undone");return}
   if(k==="?"){toast("Keys:  / find   S schedule   1-"+TRACKED.length+" jump to line   B board   T trends   F full   D demand   [ ] day   U undo")}
@@ -2280,7 +2374,7 @@ document.addEventListener("keydown",function(e){
     if(tg.closest("input,select,textarea,.tw,.tlt,table,.gantt,.cols,.jump,.seg,.tabs,svg,.modal"))return;   // anything that scrolls sideways keeps its own swipe
     var dir=dx<0?1:-1,hn=tg.closest(".entry,.tlr")&&document.querySelector('[data-hnav="'+dir+'"]');
     if(hn){hn.click();return}
-    var order=(LITE?["Today","Week","Insights"]:["Board","Schedule","Line speeds","Labor","Trends","Full schedule","Demand"]),i=order.indexOf(tab)+dir;
+    var order=(LITE?["Today","Week"]:["Board","Schedule","Line speeds","Labor","Trends","Full schedule","Demand"]),i=order.indexOf(tab)+dir;
     if(i>=0&&i<order.length){tab=order[i];render();window.scrollTo(0,0);var on=document.querySelector(".tab.on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
   },{passive:true});
 })();
@@ -2298,17 +2392,20 @@ load();$("cap").value=S.capH||20;$("useL2L").checked=!!S.useL2L;TR.to=opDay();TR
 setTimeout(syncInit,300);
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#vsw");if(!a)return;e.preventDefault();saveNow();
   try{localStorage.setItem("ht_view",LITE?"full":"lite")}catch(x){}location.href=(LITE?"index.html":"lite.html")+(curDate()?"?d="+curDate():"")});
-var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.now();try{syncPull()}catch(e){}pullAll();checkVersion()}
+var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.now();try{tick()}catch(e){}try{syncPull()}catch(e){}pullAll();checkVersion()}
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
-window.addEventListener("focus",wake);window.addEventListener("pagehide",saveNow);
+window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261130-123634",verT=0;
+var BUILD="20261201-084619",verT=0;
 async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261130-123634"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261201-084619"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
-setInterval(function(){if(!document.hidden)softRender()},30000);
-window.__T={softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+var LASTOD=opDay();
+function tick(){var od=opDay();if(od!==LASTOD){if(curDate()===LASTOD||!curDate()){fillDates(od);applyAll()}LASTOD=od}   // at 6am the page moves to the new plan day if you were looking at "today"
+  if(!document.hidden)softRender()}
+setInterval(tick,30000);
+window.__T={dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
