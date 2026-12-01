@@ -374,6 +374,40 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 .qs input{background:rgba(22,38,58,.07);color:var(--ink)}.qs input::placeholder{color:#6a7889}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.top{background:#eaf0f8!important}}
 .vsw{font-size:12px;font-weight:600;color:var(--ink);text-decoration:none;padding:5px 11px;border-radius:999px;background:rgba(22,38,58,.07);border:1px solid rgba(22,38,58,.1);white-space:nowrap}.vsw:hover{background:rgba(22,38,58,.14)}.vsw.hub{padding:5px 9px;margin-left:-6px}
+
+/* ===== phones: compact one-row header, slimmer tabs, explanations tucked away ===== */
+@media(max-width:700px),(max-height:500px){
+ .top{flex-wrap:nowrap;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+ .top h1,.top .vsw.hub{display:none}
+ .top .vsw{font-size:12px;padding:0 10px;height:34px;display:flex;align-items:center;flex:none}
+ .top .day{margin:0;flex:1;min-width:0;gap:3px}
+ .top .day select{flex:1;min-width:0;max-width:none;font-size:15px;padding:6px 4px}
+ .top .day button{width:30px;height:34px;flex:none}
+ .qs{flex:none}.qs input{width:36px;padding:7px 0 7px 34px;color:transparent;background:rgba(22,38,58,.07) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2316263a' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l4 4'/%3E%3C/svg%3E") no-repeat 10px center}
+ .qs input::placeholder{color:transparent}
+ .qs input:focus{position:fixed;left:8px;right:8px;top:calc(6px + env(safe-area-inset-top));width:auto;z-index:30;color:var(--ink);padding-left:34px;background-color:#fff;box-shadow:0 8px 24px rgba(31,55,96,.2)}
+ .qs input:focus::placeholder{color:#8a96a6}
+ #qres{position:fixed;left:8px;right:8px;top:calc(52px + env(safe-area-inset-top));width:auto;max-width:none}
+ .stat,.stat.l2l{padding:6px 8px;font-size:11px;flex:none;gap:5px}
+ .top .btn.ico{width:34px;height:34px;padding:0;flex:none}
+ .tabs{padding:6px 8px 4px;gap:6px}.tab{padding:7px 13px;font-size:14px}
+ .main h2+.sub,.rtop .sub,.main .hint,.main>.sub{display:none}
+ .main h2{font-size:19px;margin:4px 0 6px}
+ .rtop{margin-bottom:2px}
+ .card.tools{padding:8px 10px}
+ table.ov td,table.ov th{font-size:11px}
+}
+@media(max-width:380px){.top .vsw{display:none}.top .day select{font-size:13px;padding:6px 2px}}
+@media(max-height:500px){.qs input:focus{max-width:420px}}
+@media(max-width:700px),(max-height:500px){.vx{display:none}
+ .tools input[type=checkbox],.ck2 input{min-height:0!important;width:20px!important;height:20px;flex:none}
+ .tools .ck2{width:100%}
+ .kps.rep{gap:8px}.kps.rep .kp{padding:10px 12px}.kps.rep .kp b{font-size:21px}.kps.rep .kp .sub,.kps.rep .kp span.sub{font-size:12px}.kps.rep .kp .lab{font-size:10px}
+ .kps{gap:8px}.kp{padding:10px 12px}}
+@media(max-width:440px){.stat span{display:none}.stat,.stat.l2l{padding:0;width:34px;height:34px;justify-content:center}.stat i{width:11px;height:11px}}
+@media(max-width:700px){.tcards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tcard{padding:9px 10px}.tcard b{font-size:18px}.tcard svg{width:100%}
+ svg[style*="min-width"]{min-width:0!important}.tgh{margin-top:4px}}
+#qres{background:rgba(255,255,255,.98)!important}#qres button{border-bottom:1px solid rgba(200,212,230,.5)}
 </style>
 <style>
 .lite .hint,.lite h2+.sub,.lite .rtop .sub,.lite .tgh+.tcards~.hint{display:none}
@@ -395,7 +429,7 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 </style><script>window.LITE=1;document.documentElement.classList.add("lite")</script></head>
 <body>
 <div class="top">
- <h1>Hourly Tracker <span style="font-weight:400;font-size:13px;opacity:.7">lite</span></h1><a class="vsw" id="vsw" href="index.html" title="Switch view">Full view</a><a class="vsw hub" href="hub.html?pick" title="All views">&#8962;</a>
+ <h1>Hourly Tracker <span style="font-weight:400;font-size:13px;opacity:.7">lite</span></h1><a class="vsw" id="vsw" href="index.html" title="Switch view">Full<span class="vx"> view</span></a><a class="vsw hub" href="hub.html?pick" title="All views">&#8962;</a>
  <div class="day"><button id="dPrev" title="Earlier day">&#8249;</button><select id="date"></select><button id="dNext" title="Later day">&#8250;</button></div>
  <div class="qs"><input id="q" type="search" placeholder="Find product ( / )" autocomplete="off" aria-label="Find a product"><div id="qres" hidden></div></div>
  <button class="stat" id="l2lpill"><i></i><span>L2L: no data yet</span></button>
@@ -1487,7 +1521,7 @@ function buildLabor(){
   var L=labSet(),wk=LB.wk||mondayOf(curDate()||opDay()),days=[0,1,2,3,4,5,6].map(function(i){return addDays(wk,i)});LB.wk=wk;
   var h='<div class="rtop"><div><h2>Labor &amp; headcount</h2><div class="sub">Cost per line-day = people x paid hours x rate, with overtime past '+L.ot+' h at '+L.otm+'x. Over '+L.split+' h the day is split evenly between two shifts. Paid hours = first run start to last run end, minus a '+Math.round(L.lunch*60)+'-min unpaid lunch for every 4 h of run time. Cost per pound = that labor cost / pounds scheduled (TOTAL LBS. SCHEDULED in the workbook; if a run has none, cases x the pounds per case from the run rates file). Tap a day to adjust it.</div></div>'+
     '<div class="rtools"><button class="btn ico" data-lbw="-7" title="Earlier week">&#8249;</button><b style="white-space:nowrap">Week of '+pretty(wk)+'</b><button class="btn ico" data-lbw="7" title="Later week">&#8250;</button></div></div>';
-  h+='<div class="card tools lbset"><label>$ PER PERSON-HOUR<input type="number" step="0.5" data-lbs="rate" value="'+L.rate+'"></label><label>OVERTIME AFTER (H)<input type="number" step="0.5" data-lbs="ot" value="'+L.ot+'"></label><label>OVERTIME RATE (x)<input type="number" step="0.1" data-lbs="otm" value="'+L.otm+'"></label><label>TWO SHIFTS OVER (H)<input type="number" step="0.5" data-lbs="split" value="'+L.split+'"></label><label>UNPAID LUNCH (H)<input type="number" step="0.25" data-lbs="lunch" value="'+L.lunch+'"></label></div>';
+  h+='<details class="hu lbsd"'+(LB.set?' open':'')+' id="lbSet"><summary>Settings: $'+L.rate+'/h &middot; overtime after '+L.ot+' h at '+L.otm+'x &middot; two shifts over '+L.split+' h &middot; lunch '+L.lunch+' h</summary><div class="card tools lbset"><label>$ PER PERSON-HOUR<input type="number" step="0.5" data-lbs="rate" value="'+L.rate+'"></label><label>OVERTIME AFTER (H)<input type="number" step="0.5" data-lbs="ot" value="'+L.ot+'"></label><label>OVERTIME RATE (x)<input type="number" step="0.1" data-lbs="otm" value="'+L.otm+'"></label><label>TWO SHIFTS OVER (H)<input type="number" step="0.5" data-lbs="split" value="'+L.split+'"></label><label>UNPAID LUNCH (H)<input type="number" step="0.25" data-lbs="lunch" value="'+L.lunch+'"></label></div></details>';
   var T={cost:0,ot:0,otC:0,hrs:0,need:0,two:0,otd:0,lbs:0,est:0},rows='',colT=days.map(function(){return 0}),colL=days.map(function(){return 0});
   TRACKED.forEach(function(l){var xs=days.map(function(d){return laborDay(d,l)});if(!xs.some(Boolean))return;
     var lt=0;xs.forEach(function(x,i){if(!x)return;lt+=x.cost;colT[i]+=x.cost;colL[i]+=x.lbs;T.lbs+=x.lbs;T.est+=x.lbsEst;T.cost+=x.cost;T.ot+=x.ot;T.otC+=x.otCost;T.hrs+=x.paid*x.crew;T.need+=x.need;if(x.crews>1)T.two++;else if(x.ot>0.01)T.otd++});
@@ -2120,7 +2154,7 @@ function upcDialog(){
 var WANTD=(/[?&]d=(\d{4}-\d{2}-\d{2})/.exec(location.search)||[])[1]||null;   // a date handed over when switching between the full and lite views
 function fillDates(keep){
   var ds=allDates().reverse(),sel=$("date");if(WANTD&&ds.indexOf(WANTD)>=0){keep=WANTD;WANTD=null}
-  sel.innerHTML=ds.map(function(d){return '<option value="'+d+'">'+pretty(d)+' '+dayname(d)+'</option>'}).join("");
+  sel.innerHTML=ds.map(function(d){return '<option value="'+d+'">'+dayname(d)+' '+pretty(d).slice(0,6)+d.slice(2,4)+'</option>'}).join("");
   if(ds.length){var od=opDay(),pick=(keep&&ds.indexOf(keep)>=0)?keep:(ds.indexOf(od)>=0?od:ds[0]);sel.value=pick}
 }
 function onRates(f){
@@ -2248,7 +2282,7 @@ document.addEventListener("change",function(e){
     else{delete S.dones[mkey];syncPush("d",mkey,null)}
     save();applyAll();render();return}
   if(t.id==="rfile"&&t.files[0]){onRates(t.files[0]);t.value="";return}
-  if(t.dataset.lbs){S.labs=Object.assign({},S.labs||{});var lv=parseFloat(t.value);if(t.value===""||isNaN(lv))delete S.labs[t.dataset.lbs];else S.labs[t.dataset.lbs]=lv;syncPush("x","labor",S.labs);save();render();return}
+  if(t.dataset.lbs){LB.set=true;S.labs=Object.assign({},S.labs||{});var lv=parseFloat(t.value);if(t.value===""||isNaN(lv))delete S.labs[t.dataset.lbs];else S.labs[t.dataset.lbs]=lv;syncPush("x","labor",S.labs);save();render();return}
   if(t.dataset.hcl||t.dataset.hcp){S.hc=JSON.parse(JSON.stringify(S.hc||{std:{},prod:{}}));S.hc.std=S.hc.std||{};S.hc.prod=S.hc.prod||{};var hv=parseFloat(t.value),hs=t.dataset.hcl?S.hc.std:S.hc.prod,hk=t.dataset.hcl||t.dataset.hcp;
     if(t.value===""||isNaN(hv)||hv<=0)delete hs[hk];else hs[hk]=hv;syncPush("y","hc",S.hc);save();LB.std=true;render();return}
   if(t.id==="txLine"){TX.line=t.value;render();return}
@@ -2396,9 +2430,9 @@ var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261201-084619",verT=0;
+var BUILD="20261201-090334",verT=0;
 async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261201-084619"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261201-090334"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 var LASTOD=opDay();
