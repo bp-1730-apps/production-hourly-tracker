@@ -1562,17 +1562,25 @@ var TMET=[
  ["Output",[["made","Cases made (workbook)","n"],["att","Attainment (made / scheduled)","p"]]],
  ["Time and changeovers",[["sch","Scheduled hours (incl. changeovers)","n1"],["hrs","Run hours","n1"],["coh","Changeover hours","n1"],["util","Utilization (scheduled h / capacity)","p"],["co","Changeovers","n"],["cop","Changeover %","p"],["size","Average run size (cases)","n"],["cpco","Cases per changeover","n"]]],
  ["Labor (estimated)",[["labor","Labor cost","$"],["otc","Overtime cost","$"],["oth","Overtime crew-hours","n1"],["pph","Person-hours","n"],["pcase","Labor per case","$2"],["plb","Labor per pound","$3"],["two","Two-shift days","n"]]],
+ ["OEE (estimate)",[["oee","OEE (A x P x Q)","p"],["oeeA","Availability (run h / scheduled h)","p"],["oeeP","Performance (made / ideal at target speed)","p"],["oeeQ","Quality (no reject data, 100%)","p"],["oeeD","Line-days in OEE","n"]]],
  ["Speed",[["spd","Schedule speed vs target","p"],["off","Runs scheduled 5%+ off target","p"]]]];
 var TMAP={};TMET.forEach(function(g){g[1].forEach(function(m){TMAP[m[0]]=m})});
-function tAgg(){return {cases:0,lbs:0,runs:0,ps:{},ld:0,made:0,madeNeed:0,hrs:0,sch:0,cap:0,co:0,labor:0,otc:0,oth:0,pph:0,two:0,sn:0,sd:0,off:0,sr:0}}
+function tAgg(){return {cases:0,lbs:0,runs:0,ps:{},ld:0,made:0,madeNeed:0,hrs:0,sch:0,cap:0,oR:0,oS:0,oM:0,oI:0,oD:0,co:0,labor:0,otc:0,oth:0,pph:0,two:0,sn:0,sd:0,off:0,sr:0}}
 function tVal(a,k){if(!a)return null;switch(k){
   case "cases":return a.cases;case "lbs":return a.lbs;case "runs":return a.runs;case "prods":return Object.keys(a.ps).length;case "ld":return a.ld;
   case "made":return a.madeNeed>0?a.made:null;case "att":return a.madeNeed>0?100*a.made/a.madeNeed:null;
-  case "hrs":return a.hrs;case "sch":return a.sch;case "coh":return Math.max(0,a.sch-a.hrs);case "util":return a.cap>0?100*a.sch/a.cap:null;case "co":return a.co;case "cop":return a.runs?100*a.co/a.runs:null;
+  case "oeeA":return a.oS>0?100*a.oR/a.oS:null;case "oeeP":return a.oI>0?100*a.oM/a.oI:null;case "oeeQ":return a.oD?100:null;case "oee":return a.oS>0&&a.oI>0?100*(a.oR/a.oS)*(a.oM/a.oI):null;case "oeeD":return a.oD;case "hrs":return a.hrs;case "sch":return a.sch;case "coh":return Math.max(0,a.sch-a.hrs);case "util":return a.cap>0?100*a.sch/a.cap:null;case "co":return a.co;case "cop":return a.runs?100*a.co/a.runs:null;
   case "size":return a.runs?a.cases/a.runs:null;case "cpco":return a.co?a.cases/a.co:null;
   case "labor":return a.labor;case "otc":return a.otc;case "oth":return a.oth;case "pph":return a.pph;case "pcase":return a.cases?a.labor/a.cases:null;case "plb":return a.lbs?a.labor/a.lbs:null;case "two":return a.two;
   case "spd":return a.sd>0?100*a.sn/a.sd:null;case "off":return a.sr?100*a.off/a.sr:null}return null}
 function tFmt(k,v){if(v==null)return "&ndash;";var t=TMAP[k][2];if(t==="p")return v.toFixed(1)+"%";if(t==="$")return "$"+fmt(rnd(v));if(t==="$2")return "$"+v.toFixed(2);if(t==="$3")return "$"+v.toFixed(3);if(t==="n1")return v>=100?fmt(rnd(v)):v.toFixed(1);return fmt(rnd(v))}
+// OEE pieces for one line-day. Only days where every run has a CASES MFG. entry, so time and output cover the same runs.
+// Availability = run hours / scheduled hours (first start to last end; changeovers and breaks are lost time).
+// Performance = cases made / ideal cases, ideal = run hours x target cases/h (Line speeds tab; the schedule's STANDARD/HR if no target).
+// Quality = 100% (no reject data).
+function oeeDay(l,d,rs){rs=rs||allRunsOf(l,d).filter(function(r){return r.need>0});if(!rs.length||rs.some(function(r){return !(r.made>0)}))return null;
+  var rh=0,md=0,id=0,fb=0;rs.forEach(function(r){var h=runHrs(r),rt=rateOf(l,r.item),c=rt&&rt.cph>0?rt.cph:(r.std>0?r.std:0);if(!(rt&&rt.cph>0))fb++;rh+=h;md+=r.made;id+=c>0?h*c:r.need});
+  var sh=schedH(l,d);if(!(sh>0)||!(id>0))return null;return {rh:rh,sh:sh,made:md,ideal:id,fb:fb,A:rh/sh,P:md/id,Q:1,oee:(rh/sh)*(md/id)}}
 function tLineDays(){   // one record per line-day with everything the trends and the export need
   if(tLineDays.dv===DV&&tLineDays.v)return tLineDays.v;tLineDays.dv=DV;
   var o=[];allDates().slice().sort().forEach(function(d){TRACKED.forEach(function(l){var rs=allRunsOf(l,d).filter(function(r){return r.need>0});if(!rs.length)return;
@@ -1581,7 +1589,7 @@ function tLineDays(){   // one record per line-day with everything the trends an
 function tData(LD,by,line){
   var acc={},has={};
   LD.forEach(function(z){if(line!=="ALL"&&z.l!==line)return;var p=perKey(z.d,by),a=acc[p]=acc[p]||tAgg(),x=z.lab;has[p]=1;
-    a.ld++;a.cap+=capH();a.co+=z.rs.length-1;a.sch+=schedH(z.l,z.d);
+    a.ld++;a.cap+=capH();a.co+=z.rs.length-1;a.sch+=schedH(z.l,z.d);var oe=oeeDay(z.l,z.d,z.rs);if(oe){a.oR+=oe.rh;a.oS+=oe.sh;a.oM+=oe.made;a.oI+=oe.ideal;a.oD++}
     z.rs.forEach(function(r){var k=k6(r.item)||String(r.item),h=runHrs(r),rt=rateOf(z.l,r.item);a.cases+=r.need;a.runs++;a.ps[k]=1;a.hrs+=h;
       if(r.lbs>0)a.lbs+=r.lbs;else if(rt&&rt.lbsh>0&&rt.cph>0)a.lbs+=r.need*rt.lbsh/rt.cph;
       if(r.made>0){a.made+=r.made;a.madeNeed+=r.need}
@@ -1615,7 +1623,7 @@ function buildTrends2(){
   h+='<details class="hu" style="margin:6px 10px 10px"><summary>Numbers</summary><div class="tw"><table class="ov"><tr><th>'+lab.toUpperCase()+'</th>'+R.ser.map(function(s){return '<th>'+esc(s.name)+'</th>'}).join('')+'</tr>'+R.per.slice().reverse().map(function(p){var i=R.per.indexOf(p);return '<tr><td class="ln" style="font-size:12px">'+perLab(p,R.by,true)+(p>=R.cur?' <span class="sub">(partial)</span>':'')+'</td>'+R.ser.map(function(s){return '<td>'+tFmt(k,s.vals[i])+'</td>'}).join('')+'</tr>'}).join('')+'</table></div></details></div>';
   // shortest runs, clearly labelled
   h+='<details class="hu"><summary>Shortest runs by line</summary>'+tShortest(LD,T)+'</details>';
-  h+='<div class="hint">Definitions: Attainment = cases made / cases scheduled, on runs that have a CASES MFG. entry. Utilization = run hours / (capacity hours x line-days run). Changeover % = (runs - line-days) / runs. Labor = the Labor tab\'s estimate for each line-day (people x paid hours x rate, overtime and two-shift rules, your adjustments). Schedule speed vs target = the scheduler\'s STANDARD/HR / the run rates target, weighted by run hours; over 100% means the schedule asks for more than the target speed. Want another metric? Use Demand &rarr; Build a metric.</div>';
+  h+='<div class="hint">Definitions: Attainment = cases made / cases scheduled, on runs that have a CASES MFG. entry. Utilization = scheduled hours (first run start to last run end, changeovers included) / (capacity hours x line-days run). OEE = Availability x Performance x Quality, using only line-days where every run has a CASES MFG. entry: Availability = run hours / scheduled hours (changeovers and breaks are lost time); Performance = cases made / (run hours x target cases per hour from Line speeds, or the schedule\'s STANDARD/HR when a product has no target); Quality = 100% because rejects are not recorded. Changeover % = (runs - line-days) / runs. Labor = the Labor tab\'s estimate for each line-day (people x paid hours x rate, overtime and two-shift rules, your adjustments). Schedule speed vs target = the scheduler\'s STANDARD/HR / the run rates target, weighted by run hours; over 100% means the schedule asks for more than the target speed. Want another metric? Use Demand &rarr; Build a metric.</div>';
   return h;
 }
 function tShortest(LD,T){
@@ -1641,9 +1649,9 @@ async function exportAll(){
     runs.push([z.d,mondayOf(z.d),z.l,r.item,r.name,r.s!=null?clock(r.s):"",r.s!=null?clock(sr?pend(sr):r.e):"",r2(runHrs(r),2),r2(r.need),r.made>0?r2(r.made):"",r2(r.lbs>0?r.lbs:(rt&&rt.lbsh&&rt.cph?r.need*rt.lbsh/rt.cph:null)),r2(r.std),rt&&rt.cph?r2(rt.cph):"",rt&&rt.rate!=null?rt.rate:"",rt&&rt.cph&&r.std?r2(100*r.std/rt.cph,1):"",hcProd(z.l,r.item)||"",(function(){var ri=srt.indexOf(sr);if(ri<0)return "";var v=madeOf(z.d,z.l,ri);return v>0?rnd(v):""})()])})});
   applyAll();
   add("Runs",runs);
-  var lds=[["Date","Line","Runs","Changeovers","Run hours","Scheduled hours (incl. changeovers)","Changeover hours","Paid hours","Shifts","People","Regular crew-hours","Overtime crew-hours","Labor $","Overtime $","Cases scheduled","Pounds scheduled","Cases made","Attainment %","Labor $/case","Labor $/lb","Adjusted","Note"]];
+  var lds=[["Date","Line","Runs","Changeovers","Run hours","Scheduled hours (incl. changeovers)","Changeover hours","OEE %","Availability %","Performance %","Paid hours","Shifts","People","Regular crew-hours","Overtime crew-hours","Labor $","Overtime $","Cases scheduled","Pounds scheduled","Cases made","Attainment %","Labor $/case","Labor $/lb","Adjusted","Note"]];
   LD.forEach(function(z){var x=z.lab,c=0,lb=0,md=0,mn=0;z.rs.forEach(function(r){c+=r.need;var rt=rateOf(z.l,r.item);lb+=r.lbs>0?r.lbs:(rt&&rt.lbsh&&rt.cph?r.need*rt.lbsh/rt.cph:0);if(r.made>0){md+=r.made;mn+=r.need}});
-    lds.push([z.d,z.l,z.rs.length,z.rs.length-1,r2(x.runH,2),r2(schedH(z.l,z.d),2),r2(Math.max(0,schedH(z.l,z.d)-runSum(z.l,z.d)),2),r2(x.paid,2),x.crews,x.crew,r2(x.reg,2),r2(x.ot,2),r2(x.cost,2),r2(x.otCost,2),r2(c),r2(lb),mn?r2(md):"",mn?r2(100*md/mn,1):"",c?r2(x.cost/c,3):"",lb?r2(x.cost/lb,4):"",x.adj&&Object.keys(x.adj).length?"yes":"",x.note||""])});
+    lds.push([z.d,z.l,z.rs.length,z.rs.length-1,r2(x.runH,2),r2(schedH(z.l,z.d),2),r2(Math.max(0,schedH(z.l,z.d)-runSum(z.l,z.d)),2)].concat((function(){var o=oeeDay(z.l,z.d,z.rs);return o?[r2(100*o.oee,1),r2(100*o.A,1),r2(100*o.P,1)]:["","",""]})(),[r2(x.paid,2),x.crews,x.crew,r2(x.reg,2),r2(x.ot,2),r2(x.cost,2),r2(x.otCost,2),r2(c),r2(lb),mn?r2(md):"",mn?r2(100*md/mn,1):"",c?r2(x.cost/c,3):"",lb?r2(x.cost/lb,4):"",x.adj&&Object.keys(x.adj).length?"yes":"",x.note||""]))});
   add("Line-days",lds);
   if(hrs.length>1)add("Hourly counts",hrs);
   [["w","Weekly"],["m","Monthly"]].forEach(function(g){var hdr=["Period","Line"].concat(TMET.reduce(function(a,gg){return a.concat(gg[1].map(function(m){return m[1]}))},[])),rows=[hdr],keep=TX.range;TX.range="all";
@@ -2439,16 +2447,16 @@ var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261201-141959",verT=0;
+var BUILD="20261202-065119",verT=0;
 async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261201-141959"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261202-065119"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 var LASTOD=opDay();
 function tick(){var od=opDay();if(od!==LASTOD){if(curDate()===LASTOD||!curDate()){fillDates(od);applyAll()}LASTOD=od}   // at 6am the page moves to the new plan day if you were looking at "today"
   if(!document.hidden)softRender()}
 setInterval(tick,30000);
-window.__T={schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+window.__T={oeeDay:oeeDay,rateOf:rateOf,schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
