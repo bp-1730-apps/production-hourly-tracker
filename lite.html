@@ -485,7 +485,16 @@ function capH(){var v=parseFloat($("cap").value);return v>0?v:20}
 function dayWb(line,date){var t=0;allRunsOf(line,date).forEach(function(r){if(r.made>0)t+=r.made});return t}
 function dayWbNeed(line,date){var t=0;allRunsOf(line,date).forEach(function(r){if(r.made>0)t+=r.need});return t}   // cases scheduled on the runs that have a CASES MFG. entry
 function runHrs(r){return r.hrs>0?r.hrs:(r.std>0?r.need/r.std:0)}
-function lineHrs(line,date){var t=0;allRunsOf(line,date).forEach(function(r){t+=runHrs(r)});return t}
+function lineHrs(line,date){return schedH(line,date)}
+// Scheduled hours of a line-day = first run start to last run end, so changeovers and the scheduler's in-run breaks count (that is what uses up capacity).
+// Runs without a start time add their own run hours. Cached per data version.
+function schedH(line,date){var k=line+"|"+date;if(schedH.dv!==DV){schedH.c={};schedH.dv=DV}if(k in schedH.c)return schedH.c[k];
+  var all=allRunsOf(line,date),t=runsSorted(line,date),h=0,a=Infinity,b=-Infinity;
+  t.forEach(function(r){var e=pend(r);if(!(e>r.s))e=r.s+runHrs(r)*60;if(r.s<a)a=r.s;if(e>b)b=e});
+  if(t.length&&b>a)h=(b-a)/60;
+  all.forEach(function(r){if(r.s==null)h+=runHrs(r)});
+  return schedH.c[k]=h}
+function runSum(line,date){var t=0;allRunsOf(line,date).forEach(function(r){t+=runHrs(r)});return t}
 var DV=0,saveT=null;   // DV = data version: bumps on every change so cached calculations know to redo themselves
 function saveNow(){clearTimeout(saveT);saveT=null;try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}}
 function save(){DV++;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}   // write to this device at most every 0.4 s, not on every keystroke
@@ -771,7 +780,7 @@ function dayMadeUntimed(line,date){
 function untimedMetrics(date,line){
   var all=allRunsOf(line,date),sched=0;all.forEach(function(r){sched+=r.need});
   var wb=dayWb(line,date),mm=wb>0?{cases:0,missing:[]}:dayMadeUntimed(line,date),made=wb>0?wb:mm.cases;
-  return {sched:sched,hrs:lineHrs(line,date),made:made,hw:0,ok:0,okN:0,ea:0,et:0,runs:all.length,has:made>0,untimed:1,wb:wb>0?1:0,schedW:wb>0?dayWbNeed(line,date):0,missing:mm.missing};
+  return {sched:sched,hrs:lineHrs(line,date),rh:runSum(line,date),made:made,hw:0,ok:0,okN:0,ea:0,et:0,runs:all.length,has:made>0,untimed:1,wb:wb>0?1:0,schedW:wb>0?dayWbNeed(line,date):0,missing:mm.missing};
 }
 function applyAll(){
   DV++;MISSING={};STATS={};buildIdx();
@@ -847,7 +856,7 @@ function mondayOf(d){var x=new Date(d+"T12:00:00"),w=(x.getDay()+6)%7;x.setDate(
 function groupKey(d){return TR.group==="day"?d:(TR.group==="month"?d.slice(0,7):mondayOf(d))}
 function dayMetrics(date,line,t){
   var res=engine(line,date),runs=res.runs,m={sched:0,hrs:0,made:0,hw:0,ok:0,okN:0,ea:0,et:0,runs:runs.length};
-  runs.forEach(function(r){m.sched+=r.need;m.hrs+=runHrs(r)});
+  runs.forEach(function(r){m.sched+=r.need});m.hrs=schedH(line,date);m.rh=runSum(line,date);
   res.hours.forEach(function(H){
     var any=false;H.prods.forEach(function(q){if(q.act!=null){any=true;m.made+=q.act}});
     if(any)m.hw++;
@@ -878,7 +887,7 @@ function dailyData(){
 }
 function agg(list){
   var a={sched:0,hrs:0,schedHas:0,hrsHas:0,made:0,ok:0,okN:0,ea:0,et:0,days:0,runs:0,ld:0,co:0};
-  list.forEach(function(m){a.sched+=m.sched;a.hrs+=m.hrs||0;a.made+=m.made;a.ok+=m.ok;a.okN+=m.okN;a.ea+=m.ea;a.et+=m.et;a.runs+=m.runs||0;a.ld++;a.co+=Math.max(0,(m.runs||0)-1);if(m.has){a.days++;a.schedHas+=m.wb?m.schedW:m.sched;a.hrsHas+=m.hrs||0}});
+  list.forEach(function(m){a.sched+=m.sched;a.hrs+=m.hrs||0;a.made+=m.made;a.ok+=m.ok;a.okN+=m.okN;a.ea+=m.ea;a.et+=m.et;a.runs+=m.runs||0;a.ld++;a.co+=Math.max(0,(m.runs||0)-1);if(m.has){a.days++;a.schedHas+=m.wb?m.schedW:m.sched;a.hrsHas+=(m.rh!=null?m.rh:m.hrs)||0}});
   return a;
 }
 function metricVal(a,metric,cap){
@@ -979,7 +988,7 @@ function buildTrends(){
   var allV=keys.map(function(k){var l=[];TRACKED.forEach(function(x){l=l.concat(byKL[k+"|"+x]||[])});return metricVal(agg(l),TR.metric,capFor(k,TRACKED.length))});
   h+='\u0001chart\u0001'+ctlH;
   var tot=agg(data),dd={};data.forEach(function(m){if(m.has)dd[m.date]=1});
-  h+='<div class="sub" style="margin-bottom:4px"><b>'+MET[TR.metric]+'</b> by '+TR.group+'. '+(TR.metric==='oee'?'OEE estimate = availability x performance x quality. Availability = scheduled run hours / '+capH()+' h per day; performance = cases made / cases scheduled; quality is not recorded so it counts as 100%. Only days with cases made are used.':TR.metric==='co'?'Changeovers = runs minus 1 for each line-day (each extra run in a day is a product change).':TR.metric==='util'?'Utilization = scheduled run hours / ('+capH()+' h x schedule days in the period), so a full 5-day week is '+capH()*5+' h per line.':Object.keys(dd).length+' day(s) in range have L2L or typed counts; days without counts are left out of the percentages.')+'</div>';
+  h+='<div class="sub" style="margin-bottom:4px"><b>'+MET[TR.metric]+'</b> by '+TR.group+'. '+(TR.metric==='oee'?'OEE estimate = availability x performance x quality. Availability = run hours (changeovers not counted, since they are lost time) / '+capH()+' h per day; performance = cases made / cases scheduled; quality is not recorded so it counts as 100%. Only days with cases made are used.':TR.metric==='co'?'Changeovers = runs minus 1 for each line-day (each extra run in a day is a product change).':TR.metric==='util'?'Utilization = scheduled hours incl. changeovers / ('+capH()+' h x schedule days in the period), so a full 5-day week is '+capH()*5+' h per line.':Object.keys(dd).length+' day(s) in range have L2L or typed counts; days without counts are left out of the percentages.')+'</div>';
   h+=chartSvg(keys,series,pct,t);
   h+='<div class="leg" style="margin:8px 0">'+series.map(function(s){return '<span style="background:#fff;border:1px solid var(--line)"><i style="display:inline-block;width:10px;height:10px;background:'+s.col+';margin-right:6px"></i>'+s.line+'</span>'}).join("")+'</div>';
   function cell(v){
@@ -1130,8 +1139,8 @@ function demandData(){
   dates.forEach(function(d){var mon=mondayOf(d);
     TRACKED.forEach(function(l){
       var rs=allRunsOf(l,d).filter(function(r){return r.need>0});if(!rs.length)return;
-      var c=(W[mon]=W[mon]||{})[l]=(W[mon]||{})[l]||{runs:0,co:0,hrs:0,cases:0,ld:0};     // every line, whatever the line filter: capacity and changeovers need them all
-      c.ld++;c.runs+=rs.length;c.co+=rs.length-1;rs.forEach(function(r){c.hrs+=runHrs(r);c.cases+=r.need});
+      var c=(W[mon]=W[mon]||{})[l]=(W[mon]||{})[l]||{runs:0,co:0,hrs:0,rh:0,cases:0,ld:0};     // every line, whatever the line filter: capacity and changeovers need them all
+      c.ld++;c.runs+=rs.length;c.co+=rs.length-1;c.hrs+=schedH(l,d);rs.forEach(function(r){c.rh=(c.rh||0)+runHrs(r);c.cases+=r.need});
       if(DM.line!=="ALL"&&l!==DM.line)return;
       rs.forEach(function(r){
         var k=k6(r.item)||String(r.item),P=prod[k]=prod[k]||{k:k,name:r.name||"",w:{},rn:{},hr:{},ln:{}};
@@ -1220,7 +1229,7 @@ function dmCap(D){
   h+='<details class="hu" style="margin-top:10px"><summary>Load by week and line</summary><div class="card tw" style="margin-top:8px"><table class="ov"><tr><th>WEEK OF</th>'+ls.map(function(l){return '<th>'+l+'</th>'}).join('')+'</tr>'+wl.map(function(x){return '<tr><td class="ln" style="font-size:13px">'+pretty(x).slice(0,5)+(x>=D.curMon?' <span class="sub">(partial)</span>':'')+'</td>'+ls.map(function(l){var c=(D.W[x]||{})[l];if(!c)return '<td class="c-none">&ndash;</td>';var p=100*c.hrs/av;return '<td class="'+(p>=100?'c-bad':p>=90?'c-warn':'c-ok')+'"><b style="display:inline">'+p.toFixed(0)+'%</b></td>'}).join('')+'</tr>'}).join('')+'</table></div></details>';
   var hp=D.prod.map(function(P){return {P:P,h:dmAvg(rec,function(x){return P.hr[x]||0})}}).filter(function(x){return x.h>0}).sort(function(a,b){return b.h-a.h}).slice(0,10),th=rec.length?dmAvg(rec,hrsOf):0;
   h+='<h3 class="gh">Products that use the most line time</h3><div class="card tw"><table class="hr" style="margin:0"><thead><tr><th>PRODUCT</th><th class="c">HOURS / WK</th><th class="c">SHARE OF HOURS</th><th class="c">HOURS PER 1,000 CASES</th><th class="c">CASES / WK</th></tr></thead><tbody>'+hp.map(function(x){var P=x.P,cs=dmAvg(rec,function(q){return P.w[q]||0});return '<tr class="lg" data-dmp="'+esc(P.k)+'"><td class="pr"><b>'+esc(P.k)+'</b> <span>'+esc(P.name)+'</span></td><td style="text-align:center">'+x.h.toFixed(1)+'</td><td style="text-align:center">'+(th>0?(100*x.h/th).toFixed(0):0)+'%</td><td style="text-align:center">'+(cs>0?(1000*x.h/cs).toFixed(1):'&ndash;')+'</td><td style="text-align:center">'+fmt(rnd(cs))+'</td></tr>'}).join('')+'</tbody></table></div>';
-  h+='<div class="hint">Hours = each run\'s scheduled hours (total hours, or cases / standard rate). Available = the CAPACITY setting (gear panel) x 5 days a week per line, so load over 100% means the schedule asks for more hours than a normal 5-day week has. Tight = 90% or more. Last 4 weeks = the 4 weeks that ended before this one; weeks without a saved schedule are skipped.</div>';
+  h+='<div class="hint">Hours = scheduled hours per line-day: first run start to last run end, so changeovers and breaks are included. Products use their own run hours (total hours, or cases / standard rate). Available = the CAPACITY setting (gear panel) x 5 days a week per line, so load over 100% means the schedule asks for more hours than a normal 5-day week has. Tight = 90% or more. Last 4 weeks = the 4 weeks that ended before this one; weeks without a saved schedule are skipped.</div>';
   return h;
 }
 function dmCo(D){
@@ -1252,14 +1261,14 @@ function dmDetail(D){
 }
 // ---------- Demand: one report per line + a metric builder
 var MEAS={cases:["Cases scheduled",function(x){return x.need}],made:["Cases made (workbook)",function(x){return x.made}],madeNeed:["Cases scheduled on runs that have a made count",function(x){return x.made>0?x.need:0}],
-  runs:["Runs",function(){return 1}],hrs:["Run hours",function(x){return x.hrs}],co:["Changeovers",function(x){return x.first?0:1}],ld:["Line-days run",function(x){return x.first?1:0}],
+  runs:["Runs",function(){return 1}],sch:["Scheduled hours (first start to last end, incl. changeovers)",function(x){return x.sch}],hrs:["Run hours",function(x){return x.hrs}],co:["Changeovers",function(x){return x.first?0:1}],ld:["Line-days run",function(x){return x.first?1:0}],
   cap:["Capacity hours (capacity x line-days run)",function(x){return x.first?capH():0}],prods:["Distinct products",null]};
-var PRESETS=[["Changeover %","co","runs",1],["Cases per run","cases","runs",0],["Cases per run hour","cases","hrs",0],["Attainment % (made / scheduled)","made","madeNeed",1],["Utilization % (run hours / capacity)","hrs","cap",1],["Cases per changeover","cases","co",0],["Products run","prods","",0],["Run hours","hrs","",0],["Cases scheduled","cases","",0],["Cases made","made","",0]];
+var PRESETS=[["Changeover %","co","runs",1],["Cases per run","cases","runs",0],["Cases per run hour","cases","hrs",0],["Attainment % (made / scheduled)","made","madeNeed",1],["Utilization % (scheduled hours / capacity)","sch","cap",1],["Cases per changeover","cases","co",0],["Products run","prods","",0],["Run hours","hrs","",0],["Cases scheduled","cases","",0],["Cases made","made","",0]];
 var SCOL=["#2f6fb0","#d9892f","#3a9d6a","#8a5cc7","#c94b5b","#2aa1a8","#9a7b2c","#5b6b82"];
 function dmFacts(){
   if(dmFacts.dv===DV&&dmFacts.v)return dmFacts.v;dmFacts.dv=DV;
   var f=[];allDates().slice().sort().forEach(function(d){TRACKED.forEach(function(l){
-    allRunsOf(l,d).filter(function(r){return r.need>0}).forEach(function(r,i){f.push({d:d,l:l,k:k6(r.item)||String(r.item),name:r.name||"",need:r.need,made:r.made>0?r.made:0,hrs:runHrs(r),first:i===0})})})});
+    allRunsOf(l,d).filter(function(r){return r.need>0}).forEach(function(r,i){f.push({d:d,l:l,k:k6(r.item)||String(r.item),name:r.name||"",need:r.need,made:r.made>0?r.made:0,hrs:runHrs(r),sch:i===0?schedH(l,d):0,first:i===0})})})});
   dmFacts.v=f;return f;
 }
 function perKey(d,by){if(by==="d")return d;if(by==="m")return d.slice(0,7);if(by==="q")return d.slice(0,4)+"-Q"+Math.ceil(+d.slice(5,7)/3);return mondayOf(d)}
@@ -1365,7 +1374,7 @@ function dmBuild(){
   if(R.ser.length===1)h+='<div class="sub" style="padding:4px 10px">'+trendLine(R.ser[0].vals.map(function(v,i){return R.per[i]<R.cur?v:null}),b.pct?"":"",!!b.pct).replace(" weeks",b.by==="w"?" weeks":" periods").replace("every 13 weeks",b.by==="w"?"every 13 weeks":"every 13 "+(b.by==="m"?"months":"quarters"))+'</div>';
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px"><button class="btn pri" data-cmsave="1">'+(b.id?'Save changes':'Save to my metrics')+'</button><button class="btn" data-csv="1">Download CSV</button>'+(b.id?'<button class="btn" data-cmnew="1">Start a new one</button>':'')+'</div>';
   h+='<details class="hu" style="margin:0 10px 10px"><summary>Numbers</summary><div class="tw"><table class="ov"><tr><th>PERIOD</th>'+R.ser.map(function(se){return '<th>'+esc(se.name)+'</th>'}).join('')+'</tr>'+R.per.slice().reverse().map(function(p){var i=R.per.indexOf(p);return '<tr><td class="ln" style="font-size:12px">'+perLab(p,R.by,true)+(p>=R.cur?' <span class="sub">(partial)</span>':'')+'</td>'+R.ser.map(function(se){return '<td>'+fmtV(se.vals[i],b)+'</td>'}).join('')+'</tr>'}).join('')+'</table></div></details></div>';
-  h+='<div class="hint">What each building block means: Runs = scheduled runs. Changeovers = every run after the first of a line\'s day. Line-days run = days a line had at least one run. Run hours = total hours (or cases / standard rate). Capacity hours = the CAPACITY setting x line-days run. Cases made comes from the CASES MFG. column of the workbooks, so it exists for past weeks only. "Cases scheduled on runs that have a made count" is the fair denominator for attainment. Saved metrics are shared with your other devices.</div>';
+  h+='<div class="hint">What each building block means: Runs = scheduled runs. Changeovers = every run after the first of a line\'s day. Line-days run = days a line had at least one run. Run hours = total hours (or cases / standard rate). Scheduled hours = first run start to last run end each line-day, so changeovers and breaks count. Capacity hours = the CAPACITY setting x line-days run. Cases made comes from the CASES MFG. column of the workbooks, so it exists for past weeks only. "Cases scheduled on runs that have a made count" is the fair denominator for attainment. Saved metrics are shared with your other devices.</div>';
   return h;
 }
 function buildDemand(){
@@ -1551,15 +1560,15 @@ var TX={by:"w",range:"52",line:"ALL",m:"cases",split:0};
 var TMET=[
  ["Volume",[["cases","Cases scheduled","n"],["lbs","Pounds scheduled","n"],["runs","Runs","n"],["prods","Products run","n"],["ld","Line-days run","n"]]],
  ["Output",[["made","Cases made (workbook)","n"],["att","Attainment (made / scheduled)","p"]]],
- ["Time and changeovers",[["hrs","Run hours","n1"],["util","Utilization (run h / capacity)","p"],["co","Changeovers","n"],["cop","Changeover %","p"],["size","Average run size (cases)","n"],["cpco","Cases per changeover","n"]]],
+ ["Time and changeovers",[["sch","Scheduled hours (incl. changeovers)","n1"],["hrs","Run hours","n1"],["coh","Changeover hours","n1"],["util","Utilization (scheduled h / capacity)","p"],["co","Changeovers","n"],["cop","Changeover %","p"],["size","Average run size (cases)","n"],["cpco","Cases per changeover","n"]]],
  ["Labor (estimated)",[["labor","Labor cost","$"],["otc","Overtime cost","$"],["oth","Overtime crew-hours","n1"],["pph","Person-hours","n"],["pcase","Labor per case","$2"],["plb","Labor per pound","$3"],["two","Two-shift days","n"]]],
  ["Speed",[["spd","Schedule speed vs target","p"],["off","Runs scheduled 5%+ off target","p"]]]];
 var TMAP={};TMET.forEach(function(g){g[1].forEach(function(m){TMAP[m[0]]=m})});
-function tAgg(){return {cases:0,lbs:0,runs:0,ps:{},ld:0,made:0,madeNeed:0,hrs:0,cap:0,co:0,labor:0,otc:0,oth:0,pph:0,two:0,sn:0,sd:0,off:0,sr:0}}
+function tAgg(){return {cases:0,lbs:0,runs:0,ps:{},ld:0,made:0,madeNeed:0,hrs:0,sch:0,cap:0,co:0,labor:0,otc:0,oth:0,pph:0,two:0,sn:0,sd:0,off:0,sr:0}}
 function tVal(a,k){if(!a)return null;switch(k){
   case "cases":return a.cases;case "lbs":return a.lbs;case "runs":return a.runs;case "prods":return Object.keys(a.ps).length;case "ld":return a.ld;
   case "made":return a.madeNeed>0?a.made:null;case "att":return a.madeNeed>0?100*a.made/a.madeNeed:null;
-  case "hrs":return a.hrs;case "util":return a.cap>0?100*a.hrs/a.cap:null;case "co":return a.co;case "cop":return a.runs?100*a.co/a.runs:null;
+  case "hrs":return a.hrs;case "sch":return a.sch;case "coh":return Math.max(0,a.sch-a.hrs);case "util":return a.cap>0?100*a.sch/a.cap:null;case "co":return a.co;case "cop":return a.runs?100*a.co/a.runs:null;
   case "size":return a.runs?a.cases/a.runs:null;case "cpco":return a.co?a.cases/a.co:null;
   case "labor":return a.labor;case "otc":return a.otc;case "oth":return a.oth;case "pph":return a.pph;case "pcase":return a.cases?a.labor/a.cases:null;case "plb":return a.lbs?a.labor/a.lbs:null;case "two":return a.two;
   case "spd":return a.sd>0?100*a.sn/a.sd:null;case "off":return a.sr?100*a.off/a.sr:null}return null}
@@ -1572,7 +1581,7 @@ function tLineDays(){   // one record per line-day with everything the trends an
 function tData(LD,by,line){
   var acc={},has={};
   LD.forEach(function(z){if(line!=="ALL"&&z.l!==line)return;var p=perKey(z.d,by),a=acc[p]=acc[p]||tAgg(),x=z.lab;has[p]=1;
-    a.ld++;a.cap+=capH();a.co+=z.rs.length-1;
+    a.ld++;a.cap+=capH();a.co+=z.rs.length-1;a.sch+=schedH(z.l,z.d);
     z.rs.forEach(function(r){var k=k6(r.item)||String(r.item),h=runHrs(r),rt=rateOf(z.l,r.item);a.cases+=r.need;a.runs++;a.ps[k]=1;a.hrs+=h;
       if(r.lbs>0)a.lbs+=r.lbs;else if(rt&&rt.lbsh>0&&rt.cph>0)a.lbs+=r.need*rt.lbsh/rt.cph;
       if(r.made>0){a.made+=r.made;a.madeNeed+=r.need}
@@ -1632,9 +1641,9 @@ async function exportAll(){
     runs.push([z.d,mondayOf(z.d),z.l,r.item,r.name,r.s!=null?clock(r.s):"",r.s!=null?clock(sr?pend(sr):r.e):"",r2(runHrs(r),2),r2(r.need),r.made>0?r2(r.made):"",r2(r.lbs>0?r.lbs:(rt&&rt.lbsh&&rt.cph?r.need*rt.lbsh/rt.cph:null)),r2(r.std),rt&&rt.cph?r2(rt.cph):"",rt&&rt.rate!=null?rt.rate:"",rt&&rt.cph&&r.std?r2(100*r.std/rt.cph,1):"",hcProd(z.l,r.item)||"",(function(){var ri=srt.indexOf(sr);if(ri<0)return "";var v=madeOf(z.d,z.l,ri);return v>0?rnd(v):""})()])})});
   applyAll();
   add("Runs",runs);
-  var lds=[["Date","Line","Runs","Changeovers","Run hours","Paid hours","Shifts","People","Regular crew-hours","Overtime crew-hours","Labor $","Overtime $","Cases scheduled","Pounds scheduled","Cases made","Attainment %","Labor $/case","Labor $/lb","Adjusted","Note"]];
+  var lds=[["Date","Line","Runs","Changeovers","Run hours","Scheduled hours (incl. changeovers)","Changeover hours","Paid hours","Shifts","People","Regular crew-hours","Overtime crew-hours","Labor $","Overtime $","Cases scheduled","Pounds scheduled","Cases made","Attainment %","Labor $/case","Labor $/lb","Adjusted","Note"]];
   LD.forEach(function(z){var x=z.lab,c=0,lb=0,md=0,mn=0;z.rs.forEach(function(r){c+=r.need;var rt=rateOf(z.l,r.item);lb+=r.lbs>0?r.lbs:(rt&&rt.lbsh&&rt.cph?r.need*rt.lbsh/rt.cph:0);if(r.made>0){md+=r.made;mn+=r.need}});
-    lds.push([z.d,z.l,z.rs.length,z.rs.length-1,r2(x.runH,2),r2(x.paid,2),x.crews,x.crew,r2(x.reg,2),r2(x.ot,2),r2(x.cost,2),r2(x.otCost,2),r2(c),r2(lb),mn?r2(md):"",mn?r2(100*md/mn,1):"",c?r2(x.cost/c,3):"",lb?r2(x.cost/lb,4):"",x.adj&&Object.keys(x.adj).length?"yes":"",x.note||""])});
+    lds.push([z.d,z.l,z.rs.length,z.rs.length-1,r2(x.runH,2),r2(schedH(z.l,z.d),2),r2(Math.max(0,schedH(z.l,z.d)-runSum(z.l,z.d)),2),r2(x.paid,2),x.crews,x.crew,r2(x.reg,2),r2(x.ot,2),r2(x.cost,2),r2(x.otCost,2),r2(c),r2(lb),mn?r2(md):"",mn?r2(100*md/mn,1):"",c?r2(x.cost/c,3):"",lb?r2(x.cost/lb,4):"",x.adj&&Object.keys(x.adj).length?"yes":"",x.note||""])});
   add("Line-days",lds);
   if(hrs.length>1)add("Hourly counts",hrs);
   [["w","Weekly"],["m","Monthly"]].forEach(function(g){var hdr=["Period","Line"].concat(TMET.reduce(function(a,gg){return a.concat(gg[1].map(function(m){return m[1]}))},[])),rows=[hdr],keep=TX.range;TX.range="all";
@@ -1870,7 +1879,7 @@ function buildBoard(date){
 function capacityHtml(date){
   var H=capH(),mon=mondayOf(date),days=[];
   for(var i=0;i<7;i++)days.push(addDays(mon,i));
-  var h='<h3 class="gh">Capacity utilization</h3><div class="sub" style="margin-bottom:6px">Scheduled run hours vs what a line can run: '+H+' h a day, 5 days a week ('+H*5+' h). Week of '+pretty(mon)+'.</div><div class="card tw"><table class="ov"><tr><th>LINE</th><th>THIS DAY (h)</th><th>OF '+H+' h</th><th>WEEK (h)</th><th>OF '+H*5+' h</th></tr>',any=false,tD=0,tW=0;
+  var h='<h3 class="gh">Capacity utilization</h3><div class="sub" style="margin-bottom:6px">Scheduled hours (first run start to last run end, so changeovers and breaks count) vs what a line can run: '+H+' h a day, 5 days a week ('+H*5+' h). Week of '+pretty(mon)+'.</div><div class="card tw"><table class="ov"><tr><th>LINE</th><th>THIS DAY (h)</th><th>OF '+H+' h</th><th>WEEK (h)</th><th>OF '+H*5+' h</th></tr>',any=false,tD=0,tW=0;
   function bar(p){return '<td style="background:linear-gradient(90deg,#cfe3f8 '+Math.min(100,p)+'%,#fff '+Math.min(100,p)+'%)"><b style="display:inline">'+p.toFixed(0)+'%</b></td>'}
   TRACKED.forEach(function(l){
     var d=lineHrs(l,date),w=0;days.forEach(function(x){w+=lineHrs(l,x)});
@@ -1942,14 +1951,14 @@ function fsStats(){
   allDates().forEach(function(d){
     var o={hrs:0,need:0,made:0,madeNeed:0,runs:0,lines:0};
     TRACKED.forEach(function(l){var rs=allRunsOf(l,d);if(!rs.length)return;o.lines++;
-      var L=line[l]=line[l]||{days:0,runs:0,hrs:0,need:0,made:0,madeNeed:0};L.days++;
+      var L=line[l]=line[l]||{days:0,runs:0,hrs:0,rh:0,need:0,made:0,madeNeed:0};L.days++;var sh=schedH(l,d);o.hrs+=sh;L.hrs+=sh;
       rs.forEach(function(r){var h=runHrs(r),m=r.made>0?r.made:0;
-        o.hrs+=h;o.need+=r.need;o.runs++;if(m){o.made+=m;o.madeNeed+=r.need}
-        L.runs++;L.hrs+=h;L.need+=r.need;if(m){L.made+=m;L.madeNeed+=r.need}
+        o.need+=r.need;o.runs++;if(m){o.made+=m;o.madeNeed+=r.need}
+        L.runs++;L.rh+=h;L.need+=r.need;if(m){L.made+=m;L.madeNeed+=r.need}
         var k=k6(r.item)||r.item,P=prod[k]=prod[k]||{name:r.name,runs:0,hrs:0,need:0,made:0,madeNeed:0,lines:{}};
         P.runs++;P.hrs+=h;P.need+=r.need;if(m){P.made+=m;P.madeNeed+=r.need}P.lines[l]=1;
         runsAll.push({d:d,l:l,r:r,h:h});});
-      var lh=lineHrs(l,d);if(lh>H+0.05)(o.over=o.over||[]).push([l,lh])});
+      var lh=sh;if(lh>H+0.05)(o.over=o.over||[]).push([l,lh])});
     if(o.runs)days[d]=o});
   return {H:H,days:days,runs:runsAll,prod:prod,line:line};
 }
@@ -2073,7 +2082,7 @@ function buildFullAll(date){
   h+='<div class="sub" style="margin-bottom:8px">Everything in the schedule data: '+pretty(ds[0])+' to '+pretty(ds[ds.length-1])+'. Tap a week below to open its first day.</div><div class="kps">'+
     kpi(ds.length,'days scheduled','with at least one run')+kpi(fmt(rnd(T.runs)),'runs','across '+TRACKED.join(", "))+kpi(fmt(rnd(T.need)),'cases scheduled','sum of CASES NEEDED')+
     kpi(T.madeNeed>0?(100*T.made/T.madeNeed).toFixed(1)+'%':'&ndash;','made vs scheduled','CASES MFG. &divide; CASES NEEDED on runs that have a CASES MFG. entry')+
-    kpi((100*T.hrs/(H*nL*ds.length)).toFixed(0)+'%','avg utilization','scheduled run hours &divide; ('+H+' h &times; '+nL+' lines) per scheduled day')+'</div>';
+    kpi((100*T.hrs/(H*nL*ds.length)).toFixed(0)+'%','avg utilization','scheduled hours (first start to last end, changeovers included) &divide; ('+H+' h &times; '+nL+' lines) per scheduled day')+'</div>';
   // weekly grid: one row per week, one column per line
   var today=opDay();
   var mon0=mondayOf(ds[0]),mon1=mondayOf(ds[ds.length-1]),weeks=[];
@@ -2081,7 +2090,7 @@ function buildFullAll(date){
   var WK={};weeks.forEach(function(wk){var o={all:{hrs:0,made:0,mn:0}},first="";
     for(var i=0;i<7;i++){var d=addDays(wk,i);if(days[d]&&!first)first=d}
     TRACKED.forEach(function(l){var x=o[l]={hrs:0,made:0,mn:0};
-      for(var i=0;i<7;i++){var d=addDays(wk,i);allRunsOf(l,d).forEach(function(r){var hh=runHrs(r);x.hrs+=hh;if(r.made>0){x.made+=r.made;x.mn+=r.need}})}
+      for(var i=0;i<7;i++){var d=addDays(wk,i);x.hrs+=schedH(l,d);allRunsOf(l,d).forEach(function(r){if(r.made>0){x.made+=r.made;x.mn+=r.need}})}
       o.all.hrs+=x.hrs;o.all.made+=x.made;o.all.mn+=x.mn});
     o.first=first;WK[wk]=o});
   var wcell=function(x,n){
@@ -2092,14 +2101,14 @@ function buildFullAll(date){
     return '<tr'+(o.first?' class="wk" data-fday="'+(on?date:o.first)+'"':'')+(on?' style="outline:2px solid var(--gold);outline-offset:-2px"':'')+'><td class="ln" style="font-size:13px;text-align:left">'+pretty(wk).slice(0,5)+'</td>'+TRACKED.map(function(l){return wcell(o[l],1)}).join("")+wcell(o.all,nL)+'</tr>'};
   var whead='<tr><th>WEEK OF</th>'+TRACKED.map(function(l){return '<th>'+l+'</th>'}).join("")+'<th>ALL</th></tr>';
   h+='<h3 class="gh">By week &nbsp;<select id="fsMetric" style="font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);min-height:40px"><option value="util"'+(FS.metric==="util"?" selected":"")+'>Capacity utilization %</option><option value="att"'+(FS.metric==="att"?" selected":"")+'>Made vs scheduled %</option></select></h3>';
-  h+='<div class="sub" style="margin-bottom:6px">'+(FS.metric==="util"?'Utilization = scheduled run hours in the week &divide; ('+H+' h &times; 5 days) per line.':'Made vs scheduled = CASES MFG. &divide; CASES NEEDED on runs that have a CASES MFG. entry.')+' Tap a week to open its first day below.</div>';
+  h+='<div class="sub" style="margin-bottom:6px">'+(FS.metric==="util"?'Utilization = scheduled hours in the week (first run start to last run end each day, changeovers included) &divide; ('+H+' h &times; 5 days) per line.':'Made vs scheduled = CASES MFG. &divide; CASES NEEDED on runs that have a CASES MFG. entry.')+' Tap a week to open its first day below.</div>';
   h+='<div class="card tw"><table class="ov wkt">'+whead+weeks.slice(0,12).map(wrow).join("")+'</table></div>';
   if(weeks.length>12)h+='<details style="margin-bottom:8px"><summary class="sub" style="cursor:pointer">Show the other '+(weeks.length-12)+' weeks</summary><div class="card tw"><table class="ov wkt">'+whead+weeks.slice(12).map(wrow).join("")+'</table></div></details>';
   // lines table
-  h+='\u0001ln\u0001<h3 class="gh">By line</h3><div class="card fs tw"><table><tr><th>LINE</th><th class="r">DAYS RUN</th><th class="r">RUNS</th><th class="r">RUNS / DAY</th><th class="r">CHANGEOVERS</th><th class="r">AVG RUN (h)</th><th class="r">HOURS</th><th class="r">UTILIZATION</th><th class="r">CASES SCHEDULED</th><th class="r">MADE vs SCHEDULED</th></tr>';
+  h+='\u0001ln\u0001<h3 class="gh">By line</h3><div class="card fs tw"><table><tr><th>LINE</th><th class="r">DAYS RUN</th><th class="r">RUNS</th><th class="r">RUNS / DAY</th><th class="r">CHANGEOVERS</th><th class="r">AVG RUN (h)</th><th class="r">SCHEDULED HOURS</th><th class="r">UTILIZATION</th><th class="r">CASES SCHEDULED</th><th class="r">MADE vs SCHEDULED</th></tr>';
   TRACKED.forEach(function(l){var L=st.line[l];if(!L)return;
-    h+='<tr><td><b>'+l+'</b></td><td class="r">'+L.days+'</td><td class="r">'+L.runs+'</td><td class="r">'+(L.runs/L.days).toFixed(1)+'</td><td class="r">'+Math.max(0,L.runs-L.days)+'</td><td class="r">'+(L.hrs/L.runs).toFixed(1)+'</td><td class="r">'+fmt(rnd(L.hrs))+'</td><td class="r"><b>'+(100*L.hrs/(H*L.days)).toFixed(0)+'%</b></td><td class="r">'+fmt(rnd(L.need))+'</td><td class="r">'+(L.madeNeed>0?'<b>'+(100*L.made/L.madeNeed).toFixed(1)+'%</b>':'&ndash;')+'</td></tr>'});
-  h+='</table></div><div class="sub">Changeovers = runs minus days run (each extra run on the same day is a product change). Utilization counts only days the line had a run.</div>';
+    h+='<tr><td><b>'+l+'</b></td><td class="r">'+L.days+'</td><td class="r">'+L.runs+'</td><td class="r">'+(L.runs/L.days).toFixed(1)+'</td><td class="r">'+Math.max(0,L.runs-L.days)+'</td><td class="r">'+(L.rh/L.runs).toFixed(1)+'</td><td class="r">'+fmt(rnd(L.hrs))+'</td><td class="r"><b>'+(100*L.hrs/(H*L.days)).toFixed(0)+'%</b></td><td class="r">'+fmt(rnd(L.need))+'</td><td class="r">'+(L.madeNeed>0?'<b>'+(100*L.made/L.madeNeed).toFixed(1)+'%</b>':'&ndash;')+'</td></tr>'});
+  h+='</table></div><div class="sub">Changeovers = runs minus days run (each extra run on the same day is a product change). Scheduled hours = first run start to last run end each day, so changeovers and breaks count; avg run = run hours only. Utilization = scheduled hours &divide; capacity on days the line had a run.</div>';
   // product mix
   var pk=Object.keys(st.prod).sort(function(a,b){return st.prod[b].need-st.prod[a].need});
   var prow=function(k){var P=st.prod[k];return '<tr><td><b>'+esc(k)+'</b></td><td>'+esc(P.name)+'</td><td>'+Object.keys(P.lines).join(", ")+'</td><td class="r">'+P.runs+'</td><td class="r">'+fmt(rnd(P.need))+'</td><td class="r">'+(P.hrs/P.runs).toFixed(1)+'</td><td class="r">'+(P.madeNeed>0?(100*P.made/P.madeNeed).toFixed(1)+'%':'&ndash;')+'</td></tr>'};
@@ -2119,7 +2128,7 @@ function buildFullAll(date){
   h+='<p><b>'+over.length+'</b> line-day(s) scheduled for more than '+H+' h'+(over.length?': '+over.sort(function(a,b){return b[2]-a[2]}).slice(0,6).map(function(x){return pretty(x[0])+' '+x[1]+' ('+x[2].toFixed(1)+' h)'}).join("; "):'')+'.</p>';
   h+='<p><b>'+slow.length+'</b> run(s) made under 90% of cases scheduled'+(slow.length?'. Biggest shortfalls:</p><table style="width:100%;font-size:13px">'+slow.slice(0,8).map(function(x){return '<tr><td>'+pretty(x.d)+'</td><td>'+x.l+'</td><td>'+esc(x.r.name.slice(0,44))+'</td><td class="r">'+fmt(rnd(x.r.made))+' of '+fmt(rnd(x.r.need))+'</td><td class="r"><b>-'+fmt(rnd(x.r.need-x.r.made))+'</b></td></tr>'}).join("")+'</table>':'.</p>');
   h+='<p style="margin-top:8px"><b>'+hmis.length+'</b> run(s) where the workbook HOURS differ from cases &divide; standard rate by more than 5% (worth a look; the app uses the workbook hours).</p></div>';
-  h+='<details style="margin:8px 0"><summary class="sub" style="cursor:pointer">How these numbers are calculated</summary><div class="card note-card" style="margin-top:6px">Run hours = the workbook TOTAL HR, or cases &divide; STANDARD/HR when blank. Utilization = scheduled run hours &divide; ('+H+' h &times; lines with a run). Made vs scheduled = CASES MFG. &divide; CASES NEEDED, using only runs where CASES MFG. was filled in, so unfilled runs do not drag a day down. Missing weekdays are Mon-Fri dates between the first and last loaded day with no schedule. Capacity hours come from the box at the top (default 20).</div></details>';
+  h+='<details style="margin:8px 0"><summary class="sub" style="cursor:pointer">How these numbers are calculated</summary><div class="card note-card" style="margin-top:6px">Run hours = the workbook TOTAL HR, or cases &divide; STANDARD/HR when blank. Scheduled hours = first run start to last run end each line-day, so changeovers and breaks count. Utilization = scheduled hours &divide; ('+H+' h &times; lines with a run). Made vs scheduled = CASES MFG. &divide; CASES NEEDED, using only runs where CASES MFG. was filled in, so unfilled runs do not drag a day down. Missing weekdays are Mon-Fri dates between the first and last loaded day with no schedule. Capacity hours come from the box at the top (default 20).</div></details>';
   // selected day detail
   var lines=ALL.filter(function(l){return allRunsOf(l,date).length});
   h+='\u0001day\u0001<h2>'+dayname(date)+' '+pretty(date)+'</h2>';
@@ -2430,16 +2439,16 @@ var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261201-090334",verT=0;
+var BUILD="20261201-141959",verT=0;
 async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261201-090334"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261201-141959"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 var LASTOD=opDay();
 function tick(){var od=opDay();if(od!==LASTOD){if(curDate()===LASTOD||!curDate()){fillDates(od);applyAll()}LASTOD=od}   // at 6am the page moves to the new plan day if you were looking at "today"
   if(!document.hidden)softRender()}
 setInterval(tick,30000);
-window.__T={dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+window.__T={schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
