@@ -751,7 +751,7 @@ function recCode(r){
   for(var i=0;i<a.length;i++)if(r[a[i]])return k6(r[a[i]]);
   return "";
 }
-function upcOf(k){var v=S.upc[k]||DEF_UPC[k];return v>0?v:null}
+function upcOf(k){var v=S.upc[k]||rateUpc(k)||DEF_UPC[k];return v>0?v:null}   // your setting, then the run rates file, then built-in defaults
 function recsFor(line,day){return (IDX[line]&&IDX[line][day])||[]}
 // records by line and day: saved history first, then the fresh L2L file replaces the days it covers
 function buildIdx(){
@@ -1509,7 +1509,15 @@ function parseRates(wb){
         lbsh:num(r[m["LBS. PER HOUR"]]),uph:uph,cph:cph,upc:uph&&cph?Math.round(uph/cph*100)/100:null,people:num(r[m["NUMBER OF PEOPLE"]])})})});
   return {updated:new Date().toISOString().slice(0,10),rows:rows};
 }
-function rateRows(){return (S.rates&&S.rates.rows&&S.rates.rows.length?S.rates:RATES||{rows:[]}).rows}
+function rateBase(){return (S.rates&&S.rates.rows&&S.rates.rows.length?S.rates:RATES||{rows:[]}).rows}
+// Target rows with your Units per case applied: cases/hour = units/hour / units per case, so changing units per case moves every
+// cases-based target (Line speeds, catch-up rate, OEE performance, schedule speed vs target, pounds per case).
+var RRC={b:null,dv:-1,v:null,u:null};
+function rateRows(){var base=rateBase();if(RRC.b===base&&RRC.dv===DV)return RRC.v;
+  var u={},v=base.map(function(r){if(r.k&&r.upc>0&&u[r.k]==null)u[r.k]=r.upc;var x=S.upc[r.k];
+    if(x>0&&r.uph>0&&Math.abs(x-(r.upc||0))>1e-9){var o=Object.assign({},r);o.upc0=r.upc;o.upc=x;o.cph=r.uph/x;return o}return r});
+  RRC={b:base,dv:DV,v:v,u:u};return v}
+function rateUpc(k){rateRows();return (RRC.u||{})[k]||null}
 function rateOf(line,item){var k=k6(item);if(!k)return null;var rs=rateRows(),hit=null;rs.forEach(function(r){if(r.k===k&&r.line===line)hit=r});if(!hit)rs.forEach(function(r){if(!hit&&r.k===k)hit=r});return hit}
 function spHist(){   // scheduler standard (latest schedule) and achieved cases per scheduled run hour (workbook CASES MFG., last 13 weeks)
   var o={},from=addDays(opDay(),-91);
@@ -1535,7 +1543,7 @@ function buildSpeeds(){
   list.sort(function(a,b){return (TRACKED.indexOf(a.line)-TRACKED.indexOf(b.line))||(b.rate||0)-(a.rate||0)||a.name.localeCompare(b.name)});
   h+=list.map(function(r){var i=info(r),x=i.x,nt=i.nt,key=r.line+"|"+r.k,pc=i.ach!=null&&r.cph?100*i.ach/r.cph:null;
     return '<div class="card spr"><div class="spp"><span class="pl c-mut">'+r.line+'</span> <b>'+esc(r.k)+'</b> '+esc(r.name)+(r.people?'<div class="sub">'+r.people+' people</div>':'')+'</div>'+
-      '<div class="spn"><small>TARGET SPEED</small><b>'+(r.rate!=null?fmt(r.rate)+' units/min':'&ndash;')+'</b><div class="sub">'+(r.cph?fmt(rnd(r.cph))+' cases/h':'')+(r.sch?' at '+Math.round(r.sch*100)+'%':'')+(r.cyc?' &middot; '+r.cyc.toFixed(2)+' s/unit':'')+'</div></div>'+
+      '<div class="spn"><small>TARGET SPEED</small><b>'+(r.rate!=null?fmt(r.rate)+' units/min':'&ndash;')+'</b><div class="sub">'+(r.cph?fmt(rnd(r.cph))+' cases/h':'')+(r.sch?' at '+Math.round(r.sch*100)+'%':'')+(r.cyc?' &middot; '+r.cyc.toFixed(2)+' s/unit':'')+(r.upc?' &middot; '+fmt(r.upc)+' units/case'+(r.upc0?' (yours; file says '+fmt(r.upc0)+')':''):'')+'</div></div>'+
       '<div class="spn"><small>SCHEDULE USES</small><b>'+(x.std?fmt(rnd(x.std))+' cases/h':'&ndash;')+'</b><div class="sub">'+(i.dif==null?(x.std?'':'not in a saved schedule'):Math.abs(i.dif)<0.05?'matches the target':'<span class="'+(i.dif>0?'shifted':'short')+'">'+(i.dif>0?'+':'')+Math.round(i.dif*100)+'% vs target</span>')+'</div></div>'+
       '<div class="spn"><small>ACHIEVED, LAST 13 WEEKS</small><b>'+(i.ach!=null?fmt(rnd(i.ach))+' cases/h':'&ndash;')+'</b><div class="sub">'+(i.ach!=null?(pc!=null?Math.round(pc)+'% of target &middot; ':'')+x.runs+' run'+(x.runs===1?'':'s'):'no made counts')+'</div></div>'+
       '<div class="spt"><label>SUGGESTED SPEED CHANGE<textarea rows="2" data-rn="'+key+'|sug" placeholder="e.g. raise to 150 units/min after new filler head">'+esc(nt.sug||'')+'</textarea></label>'+
@@ -2427,7 +2435,7 @@ function upcDialog(){
   if(d)TRACKED.forEach(function(l){runsSorted(l,d).forEach(function(r){if(k6(r.item))codes[k6(r.item)]=r.name})});
   Object.keys(MISSING[d]||{}).concat(Object.keys(TRMISS)).forEach(function(m){if(/^\d+$/.test(m)&&!(m in codes)){codes[m]="";
     allDates().some(function(dd){return TRACKED.some(function(l){return allRunsOf(l,dd).some(function(r){if(k6(r.item)===m){codes[m]=r.name;return true}})})})}});
-  var h='<h3>Units per case</h3><div class="sub">How many units are in one case, per product (last 6 digits of the item code). Red = still needed. Saved on this device only.</div><table class="upc" style="margin-top:8px">';
+  var h='<h3>Units per case</h3><div class="sub">How many units are in one case, per product (last 6 digits of the item code). Red = still needed. Shared with every device. It converts L2L units into cases and also sets the target cases/hour (units/hour ÷ units per case).</div><table class="upc" style="margin-top:8px">';
   Object.keys(codes).sort().forEach(function(k){var u=upcOf(k);
     h+='<tr><td><b>'+k+'</b></td><td class="sub">'+esc(codes[k].slice(0,50))+'</td><td><input data-upc="'+k+'" value="'+(u||"")+'" class="'+(u?"":"need")+'"></td></tr>'});
   h+='</table><div style="margin-top:12px;display:flex;gap:8px"><button class="btn pri" id="saveUpc">Save</button><button class="btn" data-close="1">Cancel</button></div>';
@@ -2719,11 +2727,11 @@ var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261207-092121",verT=0;
+var BUILD="20261207-103341",verT=0;
 async function checkVersion(){if(window.TRAIN)return;if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261207-092121"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261207-103341"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
-document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
+document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;applyAll();softRender()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 var LASTOD=opDay();
 function tick(){var od=opDay();if(od!==LASTOD){if(curDate()===LASTOD||!curDate()){fillDates(od);applyAll()}LASTOD=od}   // at 6am the page moves to the new plan day if you were looking at "today"
   if(!document.hidden)softRender()}
