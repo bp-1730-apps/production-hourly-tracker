@@ -473,7 +473,7 @@ td.lcl{cursor:pointer}td.lcl:hover{outline:2px solid var(--accent);outline-offse
 "use strict";
 var TRACKED=["MP4","PXM6","2A","PL1","PL2","2E"], ALL=["2A","PXM6","PL1","MP4","PL2","2E"], NH=24, DAY0=360;
 var DEF_UPC={"005307":12,"005415":6,"008184":6,"005305":12,"005306":12,"005375":6,"005381":6,"005382":6,"005383":6,"005416":6,"005417":6,"005418":6,"005419":6,"008185":6,"008246":6,"008500":6,"008545":12,"005338":6,"005339":6,"005349":6,"005361":6,"005376":6,"005403":6,"005405":6,"005406":6,"005408":6,"005409":6,"008182":8,"008183":8,"008226":6,"008227":6,"008232":6,"008252":6,"008253":6,"008225":6,"005407":6,"005362":6,"005173":6,"008175":6,"008177":6,"008179":6,"008186":6,"008234":6,"005439":12,"005401":6,"008176":6};
-var STORE="hourly_tracker_html_v2", OLDSTORE="hourly_tracker_html_v1";
+var STORE=window.TRAIN?("ht_practice_"+window.TRAIN.role):"hourly_tracker_html_v2", OLDSTORE="hourly_tracker_html_v1";
 var S={loss:{},act:{},su:{},cm:{},off:{},rnote:{},rates:null,labs:{},hc:{std:{},prod:{}},lab:{},syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
 var REMOTE={}, RECENT={}, ARCH={}, IDX={}, HLOAD={}, TR={from:"",to:"",group:"week",metric:"sched",busy:false,msg:"",once:false};
 var showAllChips=false,SEL={},ARCHM={},TRMISS={};
@@ -522,6 +522,7 @@ function load(){
   var old=false;
   if(!d){try{d=JSON.parse(localStorage.getItem(OLDSTORE)||"null");old=!!d}catch(e){}}
   if(d)for(var k in S)if(d[k]!=null)S[k]=d[k];
+  if(window.TRAIN&&window.TRAIN.seed)window.TRAIN.seed(S);
   if(!S.l2l)S.l2l={};
   if(old||Object.keys(S.shift||{}).length)migrateShifts();
 }
@@ -806,6 +807,7 @@ function applyAll(){
   Object.keys(S.plans).concat(Object.keys(RECENT)).forEach(function(d){set[d]=1});
   if(c&&allDates().indexOf(c)>=0)set[c]=1;
   Object.keys(set).forEach(function(d){var m={};applyL2L(d,m);MISSING[d]=m});
+  if(window.TRAIN)trainInject();
 }
 
 // ---------- reading the two data files the GitHub jobs keep up to date
@@ -824,6 +826,7 @@ async function liveL2L(force){
   return j;
 }
 async function pullAll(force){
+  if(window.TRAIN){l2lAt=new Date();l2lErr="";applyAll();softRender();return}
   if(pulling)return;pulling=true;statusLabel();
   try{
     var j=null;l2lSrc="file";l2lLiveErr="";
@@ -1054,7 +1057,7 @@ async function exportXlsx(){
 // ---------- shared entries (optional): a free Supabase table keeps typed actuals, notes, ticks, running and units per case the same on every device
 var SYNC={on:false,url:"",key:"",last:"",pend:{},timer:null,at:null,err:"",busy:false};
 function sHead(){var h={"apikey":SYNC.key,"Content-Type":"application/json"};if(/^eyJ/.test(SYNC.key))h.Authorization="Bearer "+SYNC.key;return h}
-function syncPush(kind,k,val){
+function syncPush(kind,k,val){if(window.TRAIN)return;
   if(!SYNC.on)return;
   SYNC.pend[kind+"|"+k]=val;clearTimeout(SYNC.timer);SYNC.timer=setTimeout(syncFlush,400);
 }
@@ -1116,6 +1119,7 @@ async function syncPull(){
 }
 function sharePlans(){var n=0;Object.keys(S.plans).forEach(function(d){Object.keys(S.plans[d]).forEach(function(l){syncPush("p",d+"|"+l,S.plans[d][l]);n++})});return n}
 async function syncInit(){
+  if(window.TRAIN){statusLabel();return}
   try{
     var c=await getJson("config.json");
     if(c&&/^https:\/\/[^\/]+\.supabase\.co/.test(c.supabaseUrl||"")&&c.supabaseKey&&!/YOUR/i.test(c.supabaseKey)){SYNC.url=c.supabaseUrl.replace(/\/+$/,"");SYNC.key=c.supabaseKey;SYNC.on=true}
@@ -1656,7 +1660,7 @@ function tShortest(LD,T){
       return '<div class="tbr" data-dmp="'+esc(k6(x.r.item))+'"><span class="tbn">'+(i+1)+'</span><span class="tbp"><b>'+esc(k6(x.r.item))+'</b> '+esc((x.r.name||"").slice(0,30))+'<span class="sub" style="display:block">'+pretty(x.d)+' &middot; this product usually runs '+fmt(rnd(q.t/q.n))+' cases ('+q.n+' runs)</span></span><span class="tbv"><b>'+fmt(rnd(x.r.need))+'</b> <small>cases</small><small>'+Math.round(100*x.r.need/med)+'% of a typical run</small></span></div>'}).join('')+'</div>'});
   return h+'</div>';
 }
-async function exportAll(){
+async function exportAll(){if(window.trainEv)trainEv("export");
   try{await needXlsx()}catch(e){alert("Could not load the Excel library: "+e.message);return}
   toast("Building the Excel file...");await loadHistory();
   var LD=tLineDays(),wb=XLSX.utils.book_new(),add=function(name,rows){var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=rows[0].map(function(hh){return {wch:Math.max(10,Math.min(42,String(hh).length+2))}});XLSX.utils.book_append_sheet(wb,ws,name)},r2=function(v,n){return v==null||isNaN(v)?"":Math.round(v*Math.pow(10,n||0))/Math.pow(10,n||0)};
@@ -1753,19 +1757,39 @@ function suChip(l,d,big){var k=d+"|"+l,rep=(S.su||{})[k],g=suGuess(l,d);if(!g)re
 function suStrip(date){var ls=TRACKED.filter(function(l){return runsSorted(l,date).length});if(!ls.length)return "";
   var n=ls.filter(function(l){return (S.su||{})[date+"|"+l]}).length;
   return '<div class="sustrip"><span class="lab">STARTUPS '+n+' of '+ls.length+' reported</span>'+ls.map(function(l){return suChip(l,date)}).join("")+'</div>'}
+// ---------- practice mode: simulated L2L counts for the practice day (only when window.TRAIN is set)
+var TRC={k:"",m:{}};
+function trainInject(){var T=window.TRAIN;if(!T)return;if(TRC.k!==String(T.t)){TRC.k=String(T.t);TRC.m=trainCounts()}for(var k in TRC.m)AUTO[k]=TRC.m[k]}
+function trainCounts(){
+  var T=window.TRAIN,sv={a:S.acts,d:S.dones,o:S.off,m:S.mrun},keep=AUTO,fix=T.t>=new Date("2026-11-17T15:40:00").getTime();
+  S.acts={};S.dones={};S.off={};S.mrun={};AUTO={};
+  try{[["2026-11-16",1,{PXM6:{3:.45,4:.6},MP4:{6:.55}},11],["2026-11-17",0,{PXM6:{1:0,2:.35,3:.9,4:.95,5:.97,6:.9,7:.92},MP4:{9:.62,14:.45},"2E":fix?{}:{2:.6,3:.6,4:.6,5:.6,6:.6}},5],["2026-11-18",0,{},9]].forEach(function(z){
+    var d=z[0],simple=z[1],F=z[2],upto=nowRel(d);if(upto<DAY0)return;
+    TRACKED.forEach(function(l,li){if(!runsSorted(l,d).length)return;
+      for(var h=0;h<NH;h++){var res=engine(l,d),H=res.hours[h];if(H.he>upto)break;
+        var ps=H.prods.slice().sort(function(x,y){return x.ri-y.ri}),cap=0,owedStd=0;
+        ps.forEach(function(q){cap+=q.sch||0;if(q.back>=0.5&&res.runs[q.ri].std>0)owedStd=Math.max(owedStd,res.runs[q.ri].std)});
+        if(cap<0.5&&!simple)cap=owedStd;if(cap<0.5)continue;
+        var sd=((z[3]*7919+li*104729+h*13)%2147483647)||1;sd=sd*16807%2147483647;sd=sd*16807%2147483647;
+        var f=(F[l]&&F[l][h]!=null)?F[l][h]:(0.95+0.08*sd/2147483647),left=cap*f;
+        ps.forEach(function(q){var want=(q.sch||0)+(simple?0:(q.back||0)),g=Math.max(0,Math.min(left,want));left-=g;if(want>=0.5)AUTO[akey(d,l,h,q.ri)]=Math.round(g)})}})})}
+  catch(e){console.error(e)}
+  var out=AUTO;AUTO=keep;S.acts=sv.a;S.dones=sv.d;S.off=sv.o;S.mrun=sv.m;return out}
 // ---------- CI loop: loss reasons per hour, needs-attention list, actions, daily huddle
 var LOSS=[["MECH","Mechanical / breakdown"],["MAT","Material or packaging short"],["LAB","Short-staffed"],["CO","Changeover ran long"],["QH","Quality hold / rework"],["SAN","Sanitation / allergen"],["SPD","Slow running / minor stops"],["UP","Waiting on batching / upstream"],["OTH","Other"]];
+var LOSSMIN=10;   // hours that miss by under 10 min of production are not chased for a reason
 var LOSSN={};LOSS.forEach(function(x){LOSSN[x[0]]=x[1]});
 var LCOL={MECH:"#c94b5b",MAT:"#d9892f",LAB:"#8a5cc7",CO:"#2f6fb0",QH:"#b3261e",SAN:"#2aa1a8",SPD:"#9a7b2c",UP:"#5b6b82",OTH:"#8896a7"};
 var AC={f:"open",line:"ALL"};
 function hourAct(H){var a=0,any=false;H.prods.forEach(function(q){if(q.act!=null){any=true;a+=q.act}});return any?a:null}
-function hourMissMin(H){var a=hourAct(H);if(a==null||!(H.exp>0))return 0;return Math.max(0,Math.round((H.exp-a)/H.exp*60))}
+function hourPlan(H){var p=0;H.prods.forEach(function(q){p+=q.sch||0});return p>=0.5?p:H.exp}   // this hour's own planned cases (owed cases from earlier hours are not this hour's loss)
+function hourMissMin(H){var a=hourAct(H),p=hourPlan(H);if(a==null||!(p>0))return 0;return Math.max(0,Math.min(60,Math.round((p-a)/p*60)))}
 function lossOf(d,l,h){return (S.loss||{})[d+"|"+l+"|"+h]||null}
 function lossDialog(l,d,h){
   var res=engine(l,d),H=res.hours[h],a=hourAct(H),cur=lossOf(d,l,h)||{},nk=d+"|"+l+"|"+h,mm=cur.m!=null?cur.m:hourMissMin(H);
   var prods=H.prods.map(function(q){return esc(k6(q.item))}).join(", ");
   modal('<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>'+l+' &middot; '+hr(H.hs)+'-'+hr(H.he)+'</h3><button class="btn" data-close="1">Close</button></div>'+
-    '<div class="sub" style="margin-bottom:10px">'+dayname(d)+' '+pretty(d)+(prods?' &middot; '+prods:'')+'<br>Expected <b>'+fmt(rnd(H.exp))+'</b> &middot; made <b>'+(a==null?'no count yet':fmt(rnd(a)))+'</b>'+(a!=null&&H.exp>0&&a<H.exp?' &middot; short <b>'+fmt(rnd(H.exp-a))+'</b> (about '+hourMissMin(H)+' min of production)':'')+'</div>'+
+    '<div class="sub" style="margin-bottom:10px">'+dayname(d)+' '+pretty(d)+(prods?' &middot; '+prods:'')+'<br>Planned this hour <b>'+fmt(rnd(hourPlan(H)))+'</b> &middot; made <b>'+(a==null?'no count yet':fmt(rnd(a)))+'</b>'+(a!=null&&a<hourPlan(H)?' &middot; short <b>'+fmt(rnd(hourPlan(H)-a))+'</b> (about '+hourMissMin(H)+' min of production)':'')+(H.exp-hourPlan(H)>=0.5?'<br>Plus '+fmt(rnd(H.exp-hourPlan(H)))+' cases still owed from earlier hours (not counted as this hour\'s loss)':'')+'</div>'+
     '<div class="lab2">WHAT LOST TIME THIS HOUR?</div><div class="lchips">'+LOSS.map(function(x){return '<label class="lchip"><input type="radio" name="lcode" value="'+x[0]+'"'+(cur.c===x[0]?' checked':'')+'><span><i style="background:'+LCOL[x[0]]+'"></i>'+x[1]+'</span></label>'}).join('')+'</div>'+
     '<div class="lrow"><label>MINUTES LOST<input type="number" min="0" max="60" id="lMin" inputmode="numeric" value="'+(mm||'')+'"></label><label style="flex:2">NOTE<input id="lNote" placeholder="what happened (optional)" value="'+esc(S.notes[nk]||'')+'"></label></div>'+
     '<label class="lmk"><input type="checkbox" id="lAct"'+(cur.c?'':'')+'> Also create an action to fix this</label>'+
@@ -1793,9 +1817,9 @@ function attnItems(d){
     }
     var red=[],miss=[];
     res.hours.forEach(function(H,h){if(H.he>now)return;var ok=hourOK(H,t),dn=H.prods.every(function(q){return q.done});
-      if(ok===false&&!lossOf(d,l,h))red.push(h);
+      if(ok===false&&!lossOf(d,l,h)&&hourMissMin(H)>=LOSSMIN)red.push(h);
       if(ok==null&&H.exp>=0.5&&!dn)miss.push(h)});
-    if(red.length)o.push({sev:2,l:l,d:d,txt:l+': '+red.length+' missed hour'+(red.length>1?'s have':' has')+' no reason',sub:red.slice(0,6).map(function(h){return hr(DAY0+h*60)}).join(', ')+(red.length>6?' &hellip;':''),loss:red[0]});
+    if(red.length)o.push({sev:2,l:l,d:d,txt:l+': '+red.length+' hour'+(red.length>1?'s':'')+' lost 10+ min with no reason',sub:red.slice(0,6).map(function(h){return hr(DAY0+h*60)}).join(', ')+(red.length>6?' &hellip;':''),loss:red[0]});
     var anyC=res.hours.some(function(H){return H.prods.some(function(q){return q.act!=null})});
     if(miss.length>=(today?2:1)&&(today||anyC))o.push({sev:today?2:1,l:l,d:d,txt:l+': '+miss.length+' hour'+(miss.length>1?'s':'')+' with no count',sub:miss.slice(0,6).map(function(h){return hr(DAY0+h*60)}).join(', ')+' &middot; enter counts or check L2L. If the line was down, log the reason.',go:1,loss:miss[0]});
     runs.forEach(function(r,i){var m=res.hours[NH-1].A[i];if(m>r.need*1.05+10)o.push({sev:2,l:l,d:d,txt:l+': '+esc(k6(r.item))+' over-ran by '+fmt(rnd(m-r.need))+' cases',sub:'made '+fmt(rnd(m))+' of '+fmt(rnd(r.need))+' ordered. Check the count, or stop the run to avoid extra inventory.',act:l+' over-ran '+k6(r.item)+' by '+fmt(rnd(m-r.need))+' cases',go:1})});
@@ -1912,7 +1936,7 @@ function buildHuddle(date){
   h+=D.acts.length?'<div class="card" style="padding:4px 14px">'+D.acts.slice(0,8).map(function(a){var over=a.due&&a.due<td;return '<div class="hact"><span><b>'+esc(a.t)+'</b>'+(a.l?' <span class="pl">'+a.l+'</span>':'')+'</span><span class="sub">'+(a.own?esc(a.own):'<span class="badc">no owner</span>')+' &middot; '+(a.due?(over?'<b class="badc">overdue '+pretty(a.due).slice(0,5)+'</b>':'due '+pretty(a.due).slice(0,5)):'no due date')+' <button class="lk" data-actedit="'+a.id+'">open</button></span></div>'}).join('')+(D.acts.length>8?'<div class="sub" style="padding:6px 0">+ '+(D.acts.length-8)+' more on the Actions tab</div>':'')+'</div>':'<div class="card note-card">No open actions.</div>';
   return h;
 }
-function copyText(s,what){var ok=function(){toast(what+" copied. Paste it into Teams or email.")};
+function copyText(s,what){if(window.trainEv)trainEv("copy",what);var ok=function(){toast(what+" copied. Paste it into Teams or email.")};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,function(){fallback()});else fallback();
   function fallback(){modal('<div style="display:flex;justify-content:space-between;align-items:center"><h3>'+what+'</h3><button class="btn" data-close="1">Close</button></div><div class="sub">Select all and copy.</div><textarea id="cpT" rows="14" style="width:100%;font-family:inherit;font-size:13px">'+esc(s)+'</textarea>');setTimeout(function(){var t=$("cpT");if(t){t.focus();t.select()}},50)}}
 document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("[data-loss],[data-lsave],[data-lclr],[data-actnew],[data-actedit],[data-actsave],[data-actdel],[data-actst],[data-acf],[data-acl],[data-hcopy],[data-attgo],[data-attall]");if(!t)return;var ds=t.dataset;
@@ -2040,6 +2064,7 @@ function statusLabel(){
   else if(l2lAt){var fa=feedUpdated?(Date.now()-new Date(feedUpdated.replace(" ","T")).getTime())/60000:0;
     if(fa>15&&fa<1440*3){cls="warn";txt="L2L "+hm(feedUpdated)+" · "+fmtMin(fa)+" old"}else{cls="ok";txt="L2L "+hm(feedUpdated)}}
   else txt="L2L: no data yet";
+  if(window.TRAIN){cls="ok";txt="Practice day · L2L simulated"}
   p.className="stat l2l"+(cls?" "+cls:"");p.lastChild.textContent=txt;
   var d=curDate(),t=[],miss=Object.keys(MISSING[d]||{});
   if(l2lErr)t.push([1,"Problem: "+l2lErr]);
@@ -2142,10 +2167,10 @@ function buildOverview(date){
         var codes=H.prods.length?H.prods[0].item.slice(-4)+(H.prods.length>1?" +"+(H.prods.length-1):""):"";
         var ok=hourOK(H,t),big,sm2,c;
         if(ok!=null){var a=0;H.prods.forEach(function(q){a+=q.act||0});big=fmt(rnd(a));sm2="of "+fmt(H.exp);c=ok?"c-ok":"c-bad";
-          if(!ok&&H.exp>0)sm2+='<br>-'+rnd(Math.max(0,(H.exp-a)/H.exp)*60)+' min'}
+          if(!ok&&H.exp>0){var mm=hourMissMin(H);sm2+=mm>0?'<br>-'+mm+' min':'<br>owed only'}}
         else{big=fmt(H.exp);sm2=codes;c=ended?"c-warn":""}
         var lv=lossOf(date,l,k),clk=ok===false||(ended&&ok==null)||lv||k===curH;
-        h+='<td class="'+c+cc+(clk?' lcl':'')+'"'+(clk?' data-loss="'+l+'|'+k+'|'+date+'" title="Tap to log what lost time"':'')+'><b>'+big+'</b>'+sm2+(lv?'<span class="ltag" style="background:'+LCOL[lv.c]+'">'+lv.c+' '+lv.m+'m</span>':(ok===false?'<span class="ltag q">+ reason</span>':''))+'</td>';
+        h+='<td class="'+c+cc+(clk?' lcl':'')+'"'+(clk?' data-loss="'+l+'|'+k+'|'+date+'" title="Tap to log what lost time"':'')+'><b>'+big+'</b>'+sm2+(lv?'<span class="ltag" style="background:'+LCOL[lv.c]+'">'+lv.c+' '+lv.m+'m</span>':(ok===false&&hourMissMin(H)>=LOSSMIN?'<span class="ltag q">+ reason</span>':''))+'</td>';
       });
       h+='<td style="font-weight:700;font-size:14px">'+fmt(tot)+'</td>';
       var s=lineStatus(l,date,t),cases=s.head.split(" (")[0];
@@ -2613,6 +2638,7 @@ function qShow(){
     b.innerHTML="<b></b><span class='sub'></span><small></small>";b.children[0].textContent=x.r.item;b.children[1].textContent=x.r.name||"";b.children[2].textContent=x.l;box.appendChild(b)});
 }
 function qGo(l,s,ri){
+  if(window.trainEv)trainEv("search",l);
   $("qres").hidden=true;$("q").value="";$("q").blur();tab=LITE?"Today":"Schedule";SX[curDate()+"|"+l+"|"+ri]=true;render();
   var el=document.getElementById("run-"+l+"-"+ri);if(el){el.classList.add("flash");el.scrollIntoView({behavior:RM?"auto":"smooth",block:"center"})}
 }
@@ -2660,7 +2686,8 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();ins
 window.addEventListener("appinstalled",function(){installEv=null;var b=$("bInst");if(b)b.hidden=true;toast("Installed")});
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-su],[data-suclr]");if(!a)return;
   if(a.dataset.suclr){e.preventDefault();var k0=a.dataset.suclr,old=S.su[k0];delete S.su[k0];syncPush("t",k0,null);save();render();toast("Startup mark cleared",function(){S.su[k0]=old;syncPush("t",k0,old);save();render()});return}
-  var p=a.dataset.su.split("|"),k=p[0]+"|"+p[1],v={at:Date.now(),ans:p[2]||""};S.su=S.su||{};S.su[k]=v;syncPush("t",k,v);save();setTimeout(render,50);toast("Opened the startup Form for "+p[1]+". Submit it there to add the row to the workbook.")});
+  if(window.TRAIN)e.preventDefault();
+  var p=a.dataset.su.split("|"),k=p[0]+"|"+p[1],v={at:Date.now(),ans:p[2]||""};S.su=S.su||{};S.su[k]=v;syncPush("t",k,v);save();setTimeout(render,50);toast(window.TRAIN?"Practice: the real app opens the startups Form here, already filled in. Marked as reported.":"Opened the startup Form for "+p[1]+". Submit it there to add the row to the workbook.")});
 document.addEventListener("click",function(e){if(e.target.id==="bInst"&&installEv){installEv.prompt();installEv=null;e.target.hidden=true}});
 function netState(){var f=$("foot");if(!f)return;f.dataset.base=f.dataset.base||f.textContent;f.textContent=f.dataset.base+(navigator.onLine?"":"  • Offline: showing the last saved schedule. Entries sync when you are back online.")}
 window.addEventListener("online",function(){netState();toast("Back online");try{pullAll()}catch(x){}});window.addEventListener("offline",function(){netState();toast("You are offline - entries are kept on this device")});
@@ -2675,16 +2702,16 @@ var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261207-065248",verT=0;
-async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261207-065248"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+var BUILD="20261207-092121",verT=0;
+async function checkVersion(){if(window.TRAIN)return;if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
+  if(m&&m[1]!==BUILD&&m[1]!=="20261207-092121"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 var LASTOD=opDay();
 function tick(){var od=opDay();if(od!==LASTOD){if(curDate()===LASTOD||!curDate()){fillDates(od);applyAll()}LASTOD=od}   // at 6am the page moves to the new plan day if you were looking at "today"
   if(!document.hidden)softRender()}
 setInterval(tick,30000);
-window.__T={engine:engine,attnItems:attnItems,huddleText:huddleText,handoffText:handoffText,paretoData:paretoData,lossMinutes:lossMinutes,actEffect:actEffect,mgrLine:mgrLine,suGuess:suGuess,suLink:suLink,oeeDay:oeeDay,rateOf:rateOf,schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+window.__T={getTab:function(){return tab},TX:TX,SP:SP,DM:DM,FS:FS,AC:AC,fillDates:fillDates,LOSSN:LOSSN,engine:engine,attnItems:attnItems,huddleText:huddleText,handoffText:handoffText,paretoData:paretoData,lossMinutes:lossMinutes,actEffect:actEffect,mgrLine:mgrLine,suGuess:suGuess,suLink:suLink,oeeDay:oeeDay,rateOf:rateOf,schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
