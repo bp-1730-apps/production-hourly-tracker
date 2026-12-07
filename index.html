@@ -413,6 +413,36 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 .su-go{background:var(--bluebg);color:var(--accent);border:1px solid #c6dbf2}.su-go:hover{background:#d8e7f8}.su-ok{background:var(--okbg);color:var(--okfg)}
 .suc i{font-style:normal;font-weight:700;font-size:12px;border-radius:6px;padding:1px 5px}.suc i.sy{background:var(--okbg);color:var(--okfg)}.suc i.sn{background:var(--badbg);color:var(--badfg)}
 .suc .lk{font-size:12px;min-height:0;padding:0 2px}.msu{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.msu .lab{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.attn{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0 12px;box-shadow:0 2px 10px rgba(22,38,58,.05)}
+.attn.ok{background:var(--okbg);color:var(--okfg);border-color:#bfe3c9;padding:10px 14px}
+.attn .ah{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.attn .ah b{font-size:15px}
+.ai{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;margin-top:6px;border-left:4px solid var(--line);background:#f8fafc}
+.ai.s3{border-left-color:var(--badfg);background:#fff4f3}.ai.s2{border-left-color:var(--gold);background:#fffaf0}.ai.s1{border-left-color:var(--accent)}
+.ai .at{min-width:0}.ai .at .sub{font-size:12.5px;margin-top:2px;line-height:1.4}.ai .ab{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none}
+.btn.sm{padding:6px 10px;font-size:13px;min-height:34px;border-radius:9px}
+td.lcl{cursor:pointer}td.lcl:hover{outline:2px solid var(--accent);outline-offset:-2px}
+.ltag{display:block;margin:3px auto 0;width:max-content;font-size:10px;font-weight:700;color:#fff;border-radius:5px;padding:1px 5px}.ltag.q{background:none;color:var(--badfg);border:1px dashed var(--badfg)}
+.lab2{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted);margin:4px 0 6px}
+.lchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.lchip input{position:absolute;opacity:0}.lchip span{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:14px;cursor:pointer;min-height:40px;box-sizing:border-box;background:#fff}
+.lchip input:checked+span{border-color:var(--accent);background:var(--bluebg);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.lchip i,.ld{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none;vertical-align:middle;margin-right:4px}
+.lrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.lrow label,.aform label{display:flex;flex-direction:column;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;gap:4px;flex:1;min-width:120px}
+.lrow input,.aform input,.aform select,.aform textarea{font:inherit;font-size:15px;font-weight:400;color:var(--text);padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;min-height:40px;box-sizing:border-box;letter-spacing:0}
+.lmk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px}.lmk input{width:18px;height:18px}
+.aform{display:grid;grid-template-columns:1fr 1fr;gap:10px}.aform .w{grid-column:1/-1}
+.alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:10px}
+.acard{padding:12px 14px;border-left:4px solid var(--accent)}.acard.over{border-left-color:var(--badfg)}.acard.done{border-left-color:var(--okfg);opacity:.85}
+.aht{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.aht .pl{background:var(--bluebg);color:var(--accent);flex:none}
+.amt{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:6px}
+.abt{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.okc{color:var(--okfg)}.badc{color:var(--badfg)}
+.par{display:flex;flex-direction:column;gap:8px}.pr{display:grid;grid-template-columns:minmax(150px,220px) 1fr auto;gap:4px 10px;align-items:center;font-size:14px}
+.pb{height:14px;background:#eef2f7;border-radius:7px;overflow:hidden}.pb i{display:block;height:100%;border-radius:7px}
+.pv small{color:var(--muted);margin-left:4px}.pls{grid-column:1/-1;font-size:12px;margin-top:-4px}
+.hact{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.hact:first-child{border-top:0}
+.lrb{margin-top:6px;font-size:12px}.sno .lrb{display:inline-flex;align-items:center}
+@media (max-width:700px),(max-height:500px){.lchips{grid-template-columns:1fr 1fr}.lchip span{font-size:13px;padding:8px}.ai{flex-direction:column;align-items:stretch}.ai .ab{justify-content:flex-start}.aform{grid-template-columns:1fr}.pr{grid-template-columns:1fr auto}.pr .pb{grid-column:1/-1;order:3}.alist{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -444,7 +474,7 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 var TRACKED=["MP4","PXM6","2A","PL1","PL2","2E"], ALL=["2A","PXM6","PL1","MP4","PL2","2E"], NH=24, DAY0=360;
 var DEF_UPC={"005307":12,"005415":6,"008184":6,"005305":12,"005306":12,"005375":6,"005381":6,"005382":6,"005383":6,"005416":6,"005417":6,"005418":6,"005419":6,"008185":6,"008246":6,"008500":6,"008545":12,"005338":6,"005339":6,"005349":6,"005361":6,"005376":6,"005403":6,"005405":6,"005406":6,"005408":6,"005409":6,"008182":8,"008183":8,"008226":6,"008227":6,"008232":6,"008252":6,"008253":6,"008225":6,"005407":6,"005362":6,"005173":6,"008175":6,"008177":6,"008179":6,"008186":6,"008234":6,"005439":12,"005401":6,"008176":6};
 var STORE="hourly_tracker_html_v2", OLDSTORE="hourly_tracker_html_v1";
-var S={su:{},cm:{},off:{},rnote:{},rates:null,labs:{},hc:{std:{},prod:{}},lab:{},syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
+var S={loss:{},act:{},su:{},cm:{},off:{},rnote:{},rates:null,labs:{},hc:{std:{},prod:{}},lab:{},syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
 var REMOTE={}, RECENT={}, ARCH={}, IDX={}, HLOAD={}, TR={from:"",to:"",group:"week",metric:"sched",busy:false,msg:"",once:false};
 var showAllChips=false,SEL={},ARCHM={},TRMISS={};
 var AUTO={}, STATS={}, MISSING={}, tab=window.LITE?"Today":"Board", view="auto", l2lAt=null, l2lErr="", feedUpdated="", schedErr="", pulling=false, rT=null;
@@ -1046,6 +1076,7 @@ function applyRemote(x){
   if(kind==="m")store=S.mrun;else if(kind==="a")store=S.acts;else if(kind==="n")store=S.notes;else if(kind==="d")store=S.dones;else if(kind==="u")store=S.upc;
   else if(kind==="x"||kind==="y"){var nm=kind==="x"?"labs":"hc";if(JSON.stringify(S[nm])===JSON.stringify(val))return false;S[nm]=val||(kind==="y"?{std:{},prod:{}}:{});return true}
   else if(kind==="j"){S.lab=S.lab||{};if(val==null){if(!(key in S.lab))return false;delete S.lab[key];return true}if(JSON.stringify(S.lab[key])===JSON.stringify(val))return false;S.lab[key]=val;return true}
+  else if(kind==="l"||kind==="k"){var nm2=kind==="l"?"loss":"act";S[nm2]=S[nm2]||{};if(val==null){if(!(key in S[nm2]))return false;delete S[nm2][key];return true}if(JSON.stringify(S[nm2][key])===JSON.stringify(val))return false;S[nm2][key]=val;return true}
   else if(kind==="t"){S.su=S.su||{};if(val==null){if(!(key in S.su))return false;delete S.su[key];return true}if(JSON.stringify(S.su[key])===JSON.stringify(val))return false;S.su[key]=val;return true}
   else if(kind==="w"){S.rnote=S.rnote||{};if(val==null){if(!(key in S.rnote))return false;delete S.rnote[key];return true}if(JSON.stringify(S.rnote[key])===JSON.stringify(val))return false;S.rnote[key]=val;return true}
   else if(kind==="q"){if(JSON.stringify(S.rates)===JSON.stringify(val))return false;S.rates=val;return true}
@@ -1386,7 +1417,7 @@ function sxHours(l,d,res,ri,t){
       '<div class="sn"><small>PLANNED</small>'+(q.sch>=0.5?fmt(rnd(q.sch)):'&ndash;')+'</div><div class="sn"><small>OWED</small>'+(q.back>=0.5?fmt(rnd(q.back)):'&ndash;')+'</div><div class="sn"><small>EXPECTED</small><b>'+fmt(rnd(q.exp))+'</b></div>'+
       '<div class="sn"><small>L2L</small>'+(k in AUTO?'<span class="l2lref">'+fmt(rnd(AUTO[k]))+'</span>'+(manual&&Math.round(AUTO[k])===Math.round(S.acts[k])?'':' <button class="lk" data-usel2l="'+k+'">use</button>'):'&ndash;')+'</div>'+
       '<div class="si"><input class="act'+(manual?'':' auto')+'" inputmode="decimal" placeholder="actual" data-k="'+k+'" data-act="'+k+'" value="'+(q.act==null?"":rnd(q.act))+'"></div>'+
-      '<div class="sno"><input class="note" placeholder="Note (downtime, jam...)" data-note="'+nk+'" value="'+esc(S.notes[nk]||"")+'"></div></div>';
+      '<div class="sno"><input class="note" placeholder="Note (downtime, jam...)" data-note="'+nk+'" value="'+esc(S.notes[nk]||"")+'">'+(function(){var lv=lossOf(d,l,h);return '<button class="btn sm lrb" data-loss="'+l+'|'+h+'|'+d+'">'+(lv?'<i class="ld" style="background:'+LCOL[lv.c]+'"></i>'+esc(LOSSN[lv.c])+' '+lv.m+' min':'+ Loss reason')+'</button>'})()+'</div></div>';
   }
   return rows?'<div class="shw"><div class="sub" style="padding:4px 2px 6px">Hour by hour for this product. Typing an hour replaces the run total above for that product.</div>'+rows+'</div>':'<div class="shw sub">This product has no scheduled hours.</div>';
 }
@@ -1642,6 +1673,8 @@ async function exportAll(){
   LD.forEach(function(z){var x=z.lab,c=0,lb=0,md=0,mn=0;z.rs.forEach(function(r){c+=r.need;var rt=rateOf(z.l,r.item);lb+=r.lbs>0?r.lbs:(rt&&rt.lbsh&&rt.cph?r.need*rt.lbsh/rt.cph:0);if(r.made>0){md+=r.made;mn+=r.need}});
     lds.push([z.d,z.l,z.rs.length,z.rs.length-1,r2(x.runH,2),r2(schedH(z.l,z.d),2),r2(Math.max(0,schedH(z.l,z.d)-runSum(z.l,z.d)),2)].concat((function(){var o=oeeDay(z.l,z.d,z.rs);return o?[r2(100*o.oee,1),r2(100*o.A,1),r2(100*o.P,1)]:["","",""]})(),[r2(x.paid,2),x.crews,x.crew,r2(x.reg,2),r2(x.ot,2),r2(x.cost,2),r2(x.otCost,2),r2(c),r2(lb),mn?r2(md):"",mn?r2(100*md/mn,1):"",c?r2(x.cost/c,3):"",lb?r2(x.cost/lb,4):"",x.adj&&Object.keys(x.adj).length?"yes":"",x.note||""]))});
   add("Line-days",lds);
+  var lsx=[["Date","Line","Hour start","Loss reason","Minutes lost","Note"]];Object.keys(S.loss||{}).sort().forEach(function(k){var p=k.split("|"),v=S.loss[k];lsx.push([p[0],p[1],clock(DAY0+(+p[2])*60),LOSSN[v.c]||v.c,v.m||0,S.notes[k]||""])});add("Losses",lsx);
+  var acx=[["Created","Line-day","Line","Action","Cause","Owner","Due","Status","Closed","Notes","Source"]];Object.keys(S.act||{}).forEach(function(id){var a=S.act[id];acx.push([a.at?new Date(a.at).toLocaleDateString():"",a.d||"",a.l||"",a.t,a.cause?LOSSN[a.cause]:"",a.own||"",a.due||"",{open:"Open",doing:"In progress",done:"Done"}[a.st]||a.st,a.done||"",a.note||"",a.src||""])});add("Actions",acx);
   if(hrs.length>1)add("Hourly counts",hrs);
   [["w","Weekly"],["m","Monthly"]].forEach(function(g){var hdr=["Period","Line"].concat(TMET.reduce(function(a,gg){return a.concat(gg[1].map(function(m){return m[1]}))},[])),rows=[hdr],keep=TX.range;TX.range="all";
     ["ALL"].concat(TRACKED).forEach(function(l){var T=tData(LD,g[0],l);T.per.forEach(function(p){var a=T.acc[p];if(!a)return;rows.push([g[0]==="w"?p:p,l==="ALL"?"All lines":l].concat(TMET.reduce(function(acc,gg){return acc.concat(gg[1].map(function(m){var v=tVal(a,m[0]);return v==null?"":r2(v,m[2]==="$3"?4:2)}))},[])))})});
@@ -1720,6 +1753,184 @@ function suChip(l,d,big){var k=d+"|"+l,rep=(S.su||{})[k],g=suGuess(l,d);if(!g)re
 function suStrip(date){var ls=TRACKED.filter(function(l){return runsSorted(l,date).length});if(!ls.length)return "";
   var n=ls.filter(function(l){return (S.su||{})[date+"|"+l]}).length;
   return '<div class="sustrip"><span class="lab">STARTUPS '+n+' of '+ls.length+' reported</span>'+ls.map(function(l){return suChip(l,date)}).join("")+'</div>'}
+// ---------- CI loop: loss reasons per hour, needs-attention list, actions, daily huddle
+var LOSS=[["MECH","Mechanical / breakdown"],["MAT","Material or packaging short"],["LAB","Short-staffed"],["CO","Changeover ran long"],["QH","Quality hold / rework"],["SAN","Sanitation / allergen"],["SPD","Slow running / minor stops"],["UP","Waiting on batching / upstream"],["OTH","Other"]];
+var LOSSN={};LOSS.forEach(function(x){LOSSN[x[0]]=x[1]});
+var LCOL={MECH:"#c94b5b",MAT:"#d9892f",LAB:"#8a5cc7",CO:"#2f6fb0",QH:"#b3261e",SAN:"#2aa1a8",SPD:"#9a7b2c",UP:"#5b6b82",OTH:"#8896a7"};
+var AC={f:"open",line:"ALL"};
+function hourAct(H){var a=0,any=false;H.prods.forEach(function(q){if(q.act!=null){any=true;a+=q.act}});return any?a:null}
+function hourMissMin(H){var a=hourAct(H);if(a==null||!(H.exp>0))return 0;return Math.max(0,Math.round((H.exp-a)/H.exp*60))}
+function lossOf(d,l,h){return (S.loss||{})[d+"|"+l+"|"+h]||null}
+function lossDialog(l,d,h){
+  var res=engine(l,d),H=res.hours[h],a=hourAct(H),cur=lossOf(d,l,h)||{},nk=d+"|"+l+"|"+h,mm=cur.m!=null?cur.m:hourMissMin(H);
+  var prods=H.prods.map(function(q){return esc(k6(q.item))}).join(", ");
+  modal('<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>'+l+' &middot; '+hr(H.hs)+'-'+hr(H.he)+'</h3><button class="btn" data-close="1">Close</button></div>'+
+    '<div class="sub" style="margin-bottom:10px">'+dayname(d)+' '+pretty(d)+(prods?' &middot; '+prods:'')+'<br>Expected <b>'+fmt(rnd(H.exp))+'</b> &middot; made <b>'+(a==null?'no count yet':fmt(rnd(a)))+'</b>'+(a!=null&&H.exp>0&&a<H.exp?' &middot; short <b>'+fmt(rnd(H.exp-a))+'</b> (about '+hourMissMin(H)+' min of production)':'')+'</div>'+
+    '<div class="lab2">WHAT LOST TIME THIS HOUR?</div><div class="lchips">'+LOSS.map(function(x){return '<label class="lchip"><input type="radio" name="lcode" value="'+x[0]+'"'+(cur.c===x[0]?' checked':'')+'><span><i style="background:'+LCOL[x[0]]+'"></i>'+x[1]+'</span></label>'}).join('')+'</div>'+
+    '<div class="lrow"><label>MINUTES LOST<input type="number" min="0" max="60" id="lMin" inputmode="numeric" value="'+(mm||'')+'"></label><label style="flex:2">NOTE<input id="lNote" placeholder="what happened (optional)" value="'+esc(S.notes[nk]||'')+'"></label></div>'+
+    '<label class="lmk"><input type="checkbox" id="lAct"'+(cur.c?'':'')+'> Also create an action to fix this</label>'+
+    '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-lsave="'+nk+'">Save</button>'+(cur.c?'<button class="btn" data-lclr="'+nk+'">Remove reason</button>':'')+'</div>');
+}
+function saveLoss(nk){
+  var c=(document.querySelector('input[name=lcode]:checked')||{}).value,m=parseFloat($("lMin").value),note=$("lNote").value.trim(),mk=$("lAct").checked;
+  if(!c){toast("Pick what lost time first");return}
+  var v={c:c,m:isNaN(m)?0:Math.max(0,Math.min(60,Math.round(m))),at:Date.now()};S.loss=S.loss||{};S.loss[nk]=v;syncPush("l",nk,v);
+  if(note!==(S.notes[nk]||"")){if(note)S.notes[nk]=note;else delete S.notes[nk];syncPush("n",nk,note||null)}
+  save();closeModal();
+  var p=nk.split("|");if(mk){actDialog(null,{t:LOSSN[c]+" on "+p[1]+(note?": "+note:""),l:p[1],d:p[0],cause:c,src:"loss"});return}
+  toast("Reason saved for "+p[1]+" "+hr(DAY0+(+p[2])*60));render();
+}
+// ----- needs attention
+function attnItems(d){
+  var o=[],suL=[],now=nowRel(d),today=d===opDay(),t=thr();if(!d)return o;
+  TRACKED.forEach(function(l){var x=mgrLine(l,d);if(!x)return;var res=x.res,runs=x.runs;
+    if(today&&!x.finished&&x.dev>=30){
+      var sub=[],r=x.cur>=0?runs[x.cur]:null;
+      if(r){var mr=res.hours[NH-1].A[x.cur],left=Math.max(0,r.need-mr),ml=pend(r)-now,rt=rateOf(l,r.item),tg=rt&&rt.cph>0?rt.cph:(r.std||0);
+        if(ml>5&&left>0){var need=left/(ml/60);sub.push('To finish '+esc(k6(r.item))+' by '+clock(pend(r))+' it needs <b>'+fmt(rnd(need))+' cases/h</b>'+(tg?' (target '+fmt(rnd(tg))+'/h)':'')+(tg&&need>tg*1.1?' &rarr; <b>not recoverable in this run</b>':''))}}
+      sub.push('Projected finish ~'+clock(x.eta)+' vs plan '+clock(x.end));
+      o.push({sev:x.dev>=90?3:2,l:l,d:d,txt:l+' is '+fmtMin(x.dev)+' behind',sub:sub.join('<br>'),act:l+' '+fmtMin(x.dev)+' behind on '+pretty(d).slice(0,5),go:1});
+    }
+    var red=[],miss=[];
+    res.hours.forEach(function(H,h){if(H.he>now)return;var ok=hourOK(H,t),dn=H.prods.every(function(q){return q.done});
+      if(ok===false&&!lossOf(d,l,h))red.push(h);
+      if(ok==null&&H.exp>=0.5&&!dn)miss.push(h)});
+    if(red.length)o.push({sev:2,l:l,d:d,txt:l+': '+red.length+' missed hour'+(red.length>1?'s have':' has')+' no reason',sub:red.slice(0,6).map(function(h){return hr(DAY0+h*60)}).join(', ')+(red.length>6?' &hellip;':''),loss:red[0]});
+    var anyC=res.hours.some(function(H){return H.prods.some(function(q){return q.act!=null})});
+    if(miss.length>=(today?2:1)&&(today||anyC))o.push({sev:today?2:1,l:l,d:d,txt:l+': '+miss.length+' hour'+(miss.length>1?'s':'')+' with no count',sub:miss.slice(0,6).map(function(h){return hr(DAY0+h*60)}).join(', ')+' &middot; enter counts or check L2L. If the line was down, log the reason.',go:1,loss:miss[0]});
+    runs.forEach(function(r,i){var m=res.hours[NH-1].A[i];if(m>r.need*1.05+10)o.push({sev:2,l:l,d:d,txt:l+': '+esc(k6(r.item))+' over-ran by '+fmt(rnd(m-r.need))+' cases',sub:'made '+fmt(rnd(m))+' of '+fmt(rnd(r.need))+' ordered. Check the count, or stop the run to avoid extra inventory.',act:l+' over-ran '+k6(r.item)+' by '+fmt(rnd(m-r.need))+' cases',go:1})});
+    if(today&&runs.length&&now>runs[0].s+60&&!(S.su||{})[d+"|"+l])suL.push(l);
+  });
+  if(suL.length)o.push({sev:1,l:suL[0],d:d,txt:'Startup not reported: '+suL.join(', '),sub:'over an hour past the first scheduled start. Use Report startup'+(LITE?' on each line card.':' above the schedule board.')});
+  var td=opDay();Object.keys(S.act||{}).forEach(function(id){var a=S.act[id];if(a.st!=="done"&&a.due&&a.due<td)o.push({sev:2,l:a.l||"",d:a.d,txt:'Overdue action: '+esc(a.t),sub:(a.own?esc(a.own)+' &middot; ':'')+'due '+pretty(a.due).slice(0,5),aid:id})});
+  return o.sort(function(a,b){return b.sev-a.sev});
+}
+function attnHtml(d,lite){
+  var it=attnItems(d);
+  if(!it.length)return '<div class="attn ok"><b>&#10003; Nothing needs attention'+(d===opDay()?' right now':' for this day')+'.</b></div>';
+  var show=AC.all?it:it.slice(0,lite?3:6);
+  return '<div class="attn"><div class="ah"><b>Needs attention</b><span class="sub">'+it.length+' item'+(it.length>1?'s':'')+', worst first</span></div>'+show.map(function(x){
+    var b='';if(x.loss!=null)b+='<button class="btn sm pri" data-loss="'+x.l+'|'+x.loss+'|'+x.d+'">Add reason</button>';
+    if(x.su){var sc=suChip(x.l,x.d,true);b+=sc}
+    if(x.go&&!LITE)b+='<button class="btn sm" data-attgo="'+x.l+'">Open line</button>';
+    if(x.act)b+='<button class="btn sm" data-actnew="'+esc(x.act)+'" data-actl="'+x.l+'" data-actd="'+x.d+'">+ Action</button>';
+    if(x.aid)b+='<button class="btn sm" data-actedit="'+x.aid+'">Open action</button>';
+    return '<div class="ai s'+x.sev+'"><div class="at"><b>'+x.txt+'</b>'+(x.sub?'<div class="sub">'+x.sub+'</div>':'')+'</div><div class="ab">'+b+'</div></div>'}).join('')+
+    (it.length>show.length?'<button class="lk" data-attall="1">Show all '+it.length+'</button>':(AC.all&&it.length>6?'<button class="lk" data-attall="0">Show fewer</button>':''))+'</div>';
+}
+// ----- actions
+function owners(){var o={};Object.keys(S.act||{}).forEach(function(k){var w=(S.act[k].own||"").trim();if(w)o[w]=1});return Object.keys(o).sort()}
+function actDialog(id,pre){
+  var a=id?S.act[id]:Object.assign({t:"",l:"",d:curDate()||opDay(),own:"",due:addDays(opDay(),2),st:"open",note:"",cause:"",src:"manual"},pre||{});
+  var lo=[["","(no line)"]].concat(ALL.map(function(l){return [l,l]})),opt=function(o,v){return o.map(function(x){return '<option value="'+x[0]+'"'+(String(v)===String(x[0])?' selected':'')+'>'+x[1]+'</option>'}).join('')};
+  modal('<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>'+(id?'Action':'New action')+'</h3><button class="btn" data-close="1">Close</button></div>'+
+    '<div class="aform"><label class="w">WHAT NEEDS TO HAPPEN<textarea rows="2" id="aT" placeholder="e.g. Replace worn filler nozzle on PXM6">'+esc(a.t)+'</textarea></label>'+
+    '<label>LINE<select id="aL">'+opt(lo,a.l)+'</select></label><label>CAUSE<select id="aC">'+opt([["","(none)"]].concat(LOSS),a.cause)+'</select></label>'+
+    '<label>OWNER<input id="aO" list="aOl" value="'+esc(a.own||"")+'" placeholder="name"><datalist id="aOl">'+owners().map(function(o){return '<option value="'+esc(o)+'">'}).join('')+'</datalist></label>'+
+    '<label>DUE<input type="date" id="aD" value="'+(a.due||"")+'"></label>'+
+    '<label>STATUS<select id="aS">'+opt([["open","Open"],["doing","In progress"],["done","Done"]],a.st)+'</select></label>'+
+    '<label class="w">NOTES / COUNTERMEASURE<textarea rows="2" id="aN">'+esc(a.note||"")+'</textarea></label></div>'+
+    '<div class="sub" style="margin-top:6px">'+(a.src&&a.src!=="manual"?'From '+(a.src==="loss"?'a missed hour':a.src)+' &middot; ':'')+(a.d?'line-day '+pretty(a.d):'')+(a.at?' &middot; created '+new Date(a.at).toLocaleDateString():'')+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-actsave="'+(id||'')+'" data-actsrc="'+esc(a.src||"manual")+'" data-actday="'+(a.d||"")+'">Save</button>'+(id?'<button class="btn" data-actdel="'+id+'">Delete</button>':'')+'</div>');
+}
+function saveAct(id,src,day){
+  var t=$("aT").value.trim();if(!t){toast("Describe the action first");return}
+  var o=id&&S.act[id]?Object.assign({},S.act[id]):{at:Date.now(),src:src||"manual",d:day||opDay()};
+  o.t=t;o.l=$("aL").value;o.cause=$("aC").value;o.own=$("aO").value.trim();o.due=$("aD").value;var st=$("aS").value;if(st==="done"&&o.st!=="done")o.done=opDay();if(st!=="done")delete o.done;o.st=st;o.note=$("aN").value.trim();o.up=Date.now();
+  id=id||("a"+Date.now().toString(36)+Math.random().toString(36).slice(2,5));S.act=S.act||{};S.act[id]=o;syncPush("k",id,o);save();closeModal();render();toast("Action saved")}
+function setActSt(id,st){var o=Object.assign({},S.act[id]),old=S.act[id];o.st=st;if(st==="done")o.done=opDay();else delete o.done;o.up=Date.now();S.act[id]=o;syncPush("k",id,o);save();render();
+  toast(st==="done"?"Action closed":"Action updated",function(){S.act[id]=old;syncPush("k",id,old);save();render()})}
+function lossMinutes(l,code,from,to){var t=0;Object.keys(S.loss||{}).forEach(function(k){var p=k.split("|"),v=S.loss[k];if(p[0]>=from&&p[0]<=to&&(!l||p[1]===l)&&(!code||v.c===code))t+=v.m||0});return t}
+function actEffect(a){   // loss minutes per week for this line + cause, 4 weeks before the action closed vs after
+  if(a.st!=="done"||!a.done||!a.cause)return "";
+  var b=lossMinutes(a.l,a.cause,addDays(a.done,-28),addDays(a.done,-1))/4,td=opDay(),days=Math.max(1,(new Date(td)-new Date(a.done))/864e5+1),af=lossMinutes(a.l,a.cause,a.done,td)/(days/7);
+  if(!b&&!af)return "";
+  if(days<7)return '<div class="sub">'+esc(LOSSN[a.cause])+(a.l?' on '+a.l:'')+': <b>'+Math.round(b)+'</b> min/week in the 4 weeks before. Check back after '+pretty(addDays(a.done,7)).slice(0,5)+' to see if the fix held.</div>';
+  return '<div class="sub">'+esc(LOSSN[a.cause])+(a.l?' on '+a.l:'')+': <b>'+Math.round(b)+'</b> min/week before &rarr; <b class="'+(af<=b*0.7?'okc':'badc')+'">'+Math.round(af)+'</b> min/week since'+(days<7?' (under a week of data)':'')+'</div>';
+}
+function buildActions(){
+  var td=opDay(),ids=Object.keys(S.act||{}),all=ids.map(function(id){return Object.assign({id:id},S.act[id])});
+  var f=all.filter(function(a){return (AC.line==="ALL"||a.l===AC.line)&&(AC.f==="all"||(AC.f==="done"?a.st==="done":a.st!=="done"))});
+  var od=all.filter(function(a){return a.st!=="done"&&a.due&&a.due<td}).length,op=all.filter(function(a){return a.st!=="done"}).length;
+  f.sort(function(a,b){var ao=a.st!=="done"&&a.due&&a.due<td?0:1,bo=b.st!=="done"&&b.due&&b.due<td?0:1;if(ao!==bo)return ao-bo;if(AC.f==="done")return (b.done||"").localeCompare(a.done||"");return (a.due||"9999").localeCompare(b.due||"9999")});
+  var h='<div class="rtop"><div><h2>Actions</h2><div class="sub">'+op+' open'+(od?' &middot; <b style="color:var(--badfg)">'+od+' overdue</b>':'')+' &middot; shared with every device</div></div><button class="btn pri" data-actnew="">+ New action</button></div>';
+  h+='<div class="seg rtabs">'+[["open","Open"],["done","Done"],["all","All"]].map(function(x){return '<button class="'+(AC.f===x[0]?'on':'')+'" data-acf="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+  h+='<div class="seg rtabs" style="margin-top:6px">'+[["ALL","All lines"]].concat(TRACKED.map(function(l){return [l,l]})).map(function(x){return '<button class="'+(AC.line===x[0]?'on':'')+'" data-acl="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+  if(!f.length)h+='<div class="card note-card" style="margin-top:10px">'+(AC.f==="done"?'No closed actions yet.':'No open actions. Create one from a missed hour, an alert on the Board, or + New action.')+'</div>';
+  h+='<div class="alist">'+f.map(function(a){var over=a.st!=="done"&&a.due&&a.due<td;
+    return '<div class="card acard'+(over?' over':'')+(a.st==="done"?' done':'')+'"><div class="aht"><b>'+esc(a.t)+'</b>'+(a.l?'<span class="pl">'+a.l+'</span>':'')+'</div>'+
+      '<div class="amt">'+(a.own?'<span>&#128100; '+esc(a.own)+'</span>':'<span class="badc">no owner</span>')+'<span>'+(a.st==="done"?'closed '+pretty(a.done||td).slice(0,5):(a.due?(over?'<b class="badc">overdue, was due ':'due ')+pretty(a.due).slice(0,5)+(over?'</b>':''):'no due date'))+'</span>'+(a.cause?'<span><i class="ld" style="background:'+LCOL[a.cause]+'"></i>'+esc(LOSSN[a.cause])+'</span>':'')+'<span>'+({open:"Open",doing:"In progress",done:"Done"}[a.st]||"Open")+'</span></div>'+
+      (a.note?'<div class="sub" style="margin-top:4px">'+esc(a.note)+'</div>':'')+actEffect(a)+
+      '<div class="abt">'+(a.st==="open"?'<button class="btn sm" data-actst="'+a.id+'|doing">Start</button>':'')+(a.st!=="done"?'<button class="btn sm pri" data-actst="'+a.id+'|done">Mark done</button>':'<button class="btn sm" data-actst="'+a.id+'|open">Reopen</button>')+'<button class="btn sm" data-actedit="'+a.id+'">Edit</button></div></div>'}).join('')+'</div>';
+  h+='<div class="hint">Close an action with a cause and a line, and the card shows that loss in minutes per week for the 4 weeks before it closed vs since, so you can see whether the fix held.</div>';
+  return h;
+}
+// ----- huddle
+function prevDay(d){var ds=allDates().filter(function(x){return x<d&&TRACKED.some(function(l){return allRunsOf(l,x).length})}).sort();return ds.length?ds[ds.length-1]:null}
+function dayRow(l,d){var x=mgrLine(l,d);if(!x){var all=allRunsOf(l,d);if(!all.length)return null;var n=0,m=0;all.forEach(function(r){n+=r.need;if(r.made>0)m+=r.made});return {l:l,need:n,made:m,dev:null,su:(S.su||{})[d+"|"+l],loss:lossMinutes(l,"",d,d),lab:laborDay(d,l)}}
+  return {l:l,need:x.need,made:x.made,dev:x.finished?null:x.dev,su:(S.su||{})[d+"|"+l],loss:lossMinutes(l,"",d,d),lab:laborDay(d,l),x:x}}
+function paretoData(from,to,l){var o={};Object.keys(S.loss||{}).forEach(function(k){var p=k.split("|"),v=S.loss[k];if(p[0]<from||p[0]>to||(l&&p[1]!==l))return;var z=o[v.c]=o[v.c]||{m:0,n:0,ls:{}};z.m+=v.m||0;z.n++;z.ls[p[1]]=(z.ls[p[1]]||0)+(v.m||0)});
+  return Object.keys(o).map(function(c){return {c:c,m:o[c].m,n:o[c].n,ls:o[c].ls}}).sort(function(a,b){return b.m-a.m})}
+function paretoHtml(P){if(!P.length)return '<div class="sub">No loss reasons logged yet. Tap a red hour on the Board (or a missed-hour alert) to add one.</div>';
+  var tot=P.reduce(function(s,x){return s+x.m},0)||1,mx=P[0].m||1,cum=0;
+  return '<div class="par">'+P.map(function(x){cum+=x.m;var ls=Object.keys(x.ls).sort(function(a,b){return x.ls[b]-x.ls[a]}).map(function(l){return l+' '+x.ls[l]}).join(', ');
+    return '<div class="pr"><span class="pn"><i class="ld" style="background:'+LCOL[x.c]+'"></i>'+esc(LOSSN[x.c]||x.c)+'</span><span class="pb"><i style="width:'+(100*x.m/mx).toFixed(1)+'%;background:'+LCOL[x.c]+'"></i></span><span class="pv"><b>'+fmt(x.m)+'</b> min <small>'+Math.round(100*cum/tot)+'% cum.</small></span><span class="pls sub">'+ls+'</span></div>'}).join('')+'</div>'}
+function huddleData(d){
+  var y=prevDay(d),mon=mondayOf(d),rows=[],T={need:0,made:0,cost:0,lbs:0,late:0,rep:0,ln:0};
+  if(y)TRACKED.forEach(function(l){var r=dayRow(l,y);if(!r)return;rows.push(r);r.nc=r.made<0.5;if(!r.nc){T.need+=r.need;T.made+=r.made}else T.nc=(T.nc||0)+1;T.ln++;if(r.lab&&r.lab.cost!=null){T.cost+=r.lab.cost;T.lbs+=r.lab.lbs||0}if(r.su){T.rep++;if(r.su.ans==="No")T.late++}});
+  var P=paretoData(mon,d,"");
+  var acts=Object.keys(S.act||{}).map(function(id){return Object.assign({id:id},S.act[id])}).filter(function(a){return a.st!=="done"}).sort(function(a,b){return (a.due||"9999").localeCompare(b.due||"9999")});
+  return {y:y,rows:rows,T:T,P:P,acts:acts,risk:d===opDay()?attnItems(d):[],today:TRACKED.map(function(l){return mgrLine(l,d)}).filter(Boolean)};
+}
+function huddleText(d){var D=huddleData(d),o=[],td=opDay();
+  o.push("DAILY HUDDLE "+pretty(d));
+  if(D.y){o.push("","YESTERDAY ("+dayname(D.y)+" "+pretty(D.y).slice(0,5)+"): "+(D.T.need?fmt(rnd(D.T.made))+" of "+fmt(rnd(D.T.need))+" cases ("+Math.round(100*D.T.made/D.T.need)+"%)":"no counts recorded")+(D.T.lbs?", labor $"+(D.T.cost/D.T.lbs).toFixed(3)+"/lb":""));
+    D.rows.forEach(function(r){o.push("- "+r.l+": "+(r.nc?"no counts":Math.round(100*r.made/r.need)+"% ("+fmt(rnd(r.made))+"/"+fmt(rnd(r.need))+")")+(r.su?", startup "+(r.su.ans==="No"?"LATE":r.su.ans==="Yes"?"on time":"reported"):", startup not reported")+(r.loss?", "+r.loss+" min loss logged":""))})}
+  if(D.P.length){o.push("","TOP LOSSES THIS WEEK:");D.P.slice(0,3).forEach(function(x){o.push("- "+LOSSN[x.c]+": "+x.m+" min ("+Object.keys(x.ls).join(", ")+")")})}
+  if(D.risk.length){o.push("","NEEDS ATTENTION NOW:");D.risk.slice(0,5).forEach(function(x){o.push("- "+x.txt.replace(/<[^>]+>/g,""))})}
+  if(D.acts.length){o.push("","OPEN ACTIONS:");D.acts.slice(0,8).forEach(function(a){o.push("- "+(a.due&&a.due<td?"[OVERDUE] ":"")+a.t+" | "+(a.own||"no owner")+(a.due?" | due "+pretty(a.due).slice(0,5):""))})}
+  return o.join("\n")}
+function handoffText(d){var o=["SHIFT HANDOFF "+pretty(d)+" "+clock(nowRel(d))],now=nowRel(d);
+  TRACKED.forEach(function(l){var x=mgrLine(l,d);if(!x)return;var r=x.cur>=0?x.runs[x.cur]:null,nx=x.nxt>=0?x.runs[x.nxt]:null;
+    o.push("",l+": "+(x.finished?"done for the day":(Math.abs(x.dev)<1?"on schedule":fmtMin(x.dev)+(x.dev>0?" behind":" ahead")))+", "+fmt(rnd(x.made))+" of "+fmt(rnd(x.need))+" made, "+fmt(rnd(x.left))+" left"+(x.finished?"":", finish ~"+clock(x.eta)));
+    if(r)o.push("  running "+k6(r.item)+" "+(r.name||"").slice(0,40)+" ("+fmt(rnd(x.res.hours[NH-1].A[x.cur]))+"/"+fmt(rnd(r.need))+")");
+    if(nx)o.push("  next "+clock(nx.s)+" "+k6(nx.item)+" "+(nx.name||"").slice(0,40));
+    var lo=[];for(var h=0;h<NH;h++){var v=lossOf(d,l,h),n=S.notes[d+"|"+l+"|"+h];if((v||n)&&DAY0+h*60>=now-240&&DAY0+h*60<now)lo.push(hr(DAY0+h*60)+" "+(v?LOSSN[v.c]+" "+v.m+" min":"")+(n?(v?": ":"")+n:""))}
+    if(lo.length)o.push("  last 4 h: "+lo.join("; "))});
+  var op=Object.keys(S.act||{}).filter(function(id){return S.act[id].st!=="done"}).length;if(op)o.push("","Open actions: "+op);
+  return o.join("\n")}
+function buildHuddle(date){
+  var d=date||opDay(),D=huddleData(d),td=opDay();
+  var h='<div class="rtop"><div><h2>Huddle &middot; '+dayname(d)+' '+pretty(d).slice(0,5)+'</h2><div class="sub">One screen for the daily meeting and shift change.</div></div><div class="rtools"><button class="btn pri" data-hcopy="h">Copy huddle summary</button><button class="btn" data-hcopy="s">Copy shift handoff</button></div></div>';
+  if(D.y){var T=D.T,pc=T.need?100*T.made/T.need:0;
+    h+='<h3 class="gh">Yesterday &middot; '+dayname(D.y)+' '+pretty(D.y).slice(0,5)+'</h3><div class="kps">'+dmKp('MADE VS SCHEDULED',T.need?Math.round(pc)+'%':'&ndash;',T.need?fmt(rnd(T.made))+' of '+fmt(rnd(T.need))+' cases'+(T.nc?' &middot; '+T.nc+' line(s) with no counts left out':''):'no counts recorded')+dmKp('STARTUPS ON TIME',T.rep?(T.rep-T.late)+' of '+T.rep:'&ndash;',T.rep<T.ln?(T.ln-T.rep)+' not reported':'all reported')+dmKp('LABOR $/LB',T.lbs?'$'+(T.cost/T.lbs).toFixed(3):'&ndash;','$'+fmt(rnd(T.cost))+' labor')+dmKp('LOSS LOGGED',fmt(D.rows.reduce(function(s,r){return s+r.loss},0))+' min','reasons on missed hours')+'</div>';
+    h+='<div class="card tw"><table class="hr" style="margin:0"><thead><tr><th>LINE</th><th class="c">MADE / SCHED.</th><th class="c">%</th><th class="c">STARTUP</th><th class="c">LOSS MIN</th><th class="c">$/LB</th></tr></thead><tbody>'+D.rows.map(function(r){var p=r.need?100*r.made/r.need:0;
+      return '<tr><td><b>'+r.l+'</b></td><td style="text-align:center">'+(r.nc?'<span class="sub">no counts</span> / ':fmt(rnd(r.made))+' / ')+fmt(rnd(r.need))+'</td><td class="'+(r.nc?'c-mut':p>=95?'c-ok':p>=85?'c-warn':'c-bad')+'" style="text-align:center"><b>'+(r.nc?'&ndash;':Math.round(p)+'%')+'</b></td><td style="text-align:center">'+(r.su?(r.su.ans==="No"?'<b class="badc">late</b>':r.su.ans==="Yes"?'on time':'reported'):'<span class="sub">not reported</span>')+'</td><td style="text-align:center">'+(r.loss||'&ndash;')+'</td><td style="text-align:center">'+(r.lab&&r.lab.lbs?'$'+(r.lab.cost/r.lab.lbs).toFixed(3):'&ndash;')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+  h+='<h3 class="gh">Top losses this week <span class="sub" style="font-weight:400">'+pretty(mondayOf(d)).slice(0,5)+' to '+pretty(d).slice(0,5)+', minutes logged on missed hours</span></h3><div class="card">'+paretoHtml(D.P)+'</div>';
+  if(d===td)h+='<h3 class="gh">Right now</h3>'+attnHtml(d,LITE);
+  h+='<h3 class="gh">Open actions <span class="sub" style="font-weight:400">'+D.acts.length+'</span></h3>';
+  h+=D.acts.length?'<div class="card" style="padding:4px 14px">'+D.acts.slice(0,8).map(function(a){var over=a.due&&a.due<td;return '<div class="hact"><span><b>'+esc(a.t)+'</b>'+(a.l?' <span class="pl">'+a.l+'</span>':'')+'</span><span class="sub">'+(a.own?esc(a.own):'<span class="badc">no owner</span>')+' &middot; '+(a.due?(over?'<b class="badc">overdue '+pretty(a.due).slice(0,5)+'</b>':'due '+pretty(a.due).slice(0,5)):'no due date')+' <button class="lk" data-actedit="'+a.id+'">open</button></span></div>'}).join('')+(D.acts.length>8?'<div class="sub" style="padding:6px 0">+ '+(D.acts.length-8)+' more on the Actions tab</div>':'')+'</div>':'<div class="card note-card">No open actions.</div>';
+  return h;
+}
+function copyText(s,what){var ok=function(){toast(what+" copied. Paste it into Teams or email.")};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,function(){fallback()});else fallback();
+  function fallback(){modal('<div style="display:flex;justify-content:space-between;align-items:center"><h3>'+what+'</h3><button class="btn" data-close="1">Close</button></div><div class="sub">Select all and copy.</div><textarea id="cpT" rows="14" style="width:100%;font-family:inherit;font-size:13px">'+esc(s)+'</textarea>');setTimeout(function(){var t=$("cpT");if(t){t.focus();t.select()}},50)}}
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("[data-loss],[data-lsave],[data-lclr],[data-actnew],[data-actedit],[data-actsave],[data-actdel],[data-actst],[data-acf],[data-acl],[data-hcopy],[data-attgo],[data-attall]");if(!t)return;var ds=t.dataset;
+  if(ds.loss){var p=ds.loss.split("|");lossDialog(p[0],p[2]||curDate(),+p[1]);return}
+  if(ds.lsave){saveLoss(ds.lsave);return}
+  if(ds.lclr){var k=ds.lclr,old=S.loss[k];delete S.loss[k];syncPush("l",k,null);save();closeModal();render();toast("Reason removed",function(){S.loss[k]=old;syncPush("l",k,old);save();render()});return}
+  if(ds.actnew!=null){actDialog(null,ds.actnew?{t:ds.actnew,l:ds.actl||"",d:ds.actd||curDate(),src:"alert"}:{});return}
+  if(ds.actedit){actDialog(ds.actedit);return}
+  if(ds.actsave!=null){saveAct(ds.actsave||null,ds.actsrc,ds.actday);return}
+  if(ds.actdel){var id=ds.actdel,o=S.act[id];delete S.act[id];syncPush("k",id,null);save();closeModal();render();toast("Action deleted",function(){S.act[id]=o;syncPush("k",id,o);save();render()});return}
+  if(ds.actst){var q=ds.actst.split("|");setActSt(q[0],q[1]);return}
+  if(ds.acf){AC.f=ds.acf;render();return}
+  if(ds.acl){AC.line=ds.acl;render();return}
+  if(ds.attall!=null){AC.all=ds.attall==="1";render();return}
+  if(ds.hcopy){var d=curDate()||opDay();copyText(ds.hcopy==="h"?huddleText(d):handoffText(d),ds.hcopy==="h"?"Huddle summary":"Shift handoff");return}
+  if(ds.attgo){tab="Schedule";render();setTimeout(function(){var el=$("ln-"+ds.attgo);if(el)el.scrollIntoView({behavior:"smooth",block:"start",inline:"center"})},60);return}
+});
+
 function mgrLine(l,d){
   var runs=runsSorted(l,d);if(!runs.length)return null;
   var res=engine(l,d),now=nowRel(d),live=now>=DAY0-60&&now<=DAY0+NH*60+120,past=now>DAY0+NH*60+120,idx=Math.min(NH-1,Math.floor((now-DAY0)/60)-1),last=res.hours[NH-1].A;
@@ -1748,6 +1959,7 @@ function buildMgrToday(date){
   var h='<div class="mtop"><div class="mbig"><span class="lab">TODAY &middot; '+dayname(date)+' '+pretty(date).slice(0,5)+'</span><b>'+Math.round(pc)+'% done</b><div class="mbar"><i style="width:'+pc.toFixed(1)+'%"></i></div><span>'+fmt(rnd(T.made))+' of '+fmt(rnd(T.need))+' cases made &middot; <b>'+fmt(rnd(T.left))+' left</b></span></div>'+
     '<div class="mkp"><span class="lab">LINES BEHIND</span><b class="'+(T.behind?'bad':'ok')+'">'+T.behind+' of '+L.length+'</b></div>'+
     '<div class="mkp"><span class="lab">THIS WEEK</span><b>'+(wk.need?Math.round(100*wk.made/wk.need):0)+'% done</b><span>'+fmt(rnd(wk.left))+' cases left</span></div></div>';
+  h+=attnHtml(date,true);
   h+='<div class="mgrid">'+L.map(function(x){
     var cls=x.finished?'ok':x.dev>=1?(x.ls.cls==="on"?'warn':'bad'):'ok',pcl=x.need?Math.min(100,100*x.made/x.need):0,r=x.cur>=0?x.runs[x.cur]:null,nx=x.nxt>=0?x.runs[x.nxt]:null;
     var stat=x.finished?'Done for the day':x.ls.cls==="none"&&x.made<0.5?'Not started':(Math.abs(x.dev)<1?'On schedule':(x.dev>0?fmtMin(x.dev)+' behind':fmtMin(-x.dev)+' ahead'));
@@ -1796,7 +2008,7 @@ function render(){
   var ae=document.activeElement,fk=null,fpos=0;
   if(ae&&ae.dataset&&ae.dataset.k){fk=ae.dataset.k;try{fpos=ae.selectionStart}catch(e){}}
   var date=curDate(),t=thr(),th="";
-  (LITE?[["Today",""],["Week",""]]:[["Board",""],["Schedule",""],["Line speeds",""],["Labor",""],["Trends"," sep"],["Full schedule",""],["Demand",""]]).forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
+  (LITE?[["Today",""],["Week",""],["Huddle",""],["Actions",""]]:[["Board",""],["Schedule",""],["Huddle",""],["Actions",""],["Line speeds",""],["Labor",""],["Trends"," sep"],["Full schedule",""],["Demand",""]]).forEach(function(x){th+='<button class="tab'+(x[0]===tab?" on":"")+x[1]+'" data-tab="'+x[0]+'">'+x[0]+'</button>'});
   if(th!==LAST.t){$("tabs").innerHTML=th;LAST.t=th}
   var h="";
   if(tab==="Today")h=LITE?buildMgrToday(date):buildToday(date);
@@ -1806,6 +2018,8 @@ function render(){
   else if(tab==="Demand")h=buildDemand();
   else if(tab==="Line speeds")h=buildSpeeds();
   else if(tab==="Labor")h=buildLabor();
+  else if(tab==="Actions")h=buildActions();
+  else if(tab==="Huddle")h=buildHuddle(date);
   else if(!date)h='<div class="card welcome"><h2>Waiting for the schedule</h2><p class="sub" style="font-size:15px">It loads by itself from schedule.json. Or open Settings (gear) and choose the weekly workbook.</p>'+(schedErr?'<p class="sub" style="color:var(--badfg)">'+esc(schedErr)+'</p>':'')+'</div>';
   else if(tab==="Schedule")h=buildSchedule(date);
   else if(tab==="Board")h=buildBoard(date);
@@ -1890,7 +2104,7 @@ function ganttHtml(date){
 }
 function buildBoard(date){
   var h='<h2>Board</h2><div class="sub" style="margin-bottom:4px">'+dayname(date)+' '+pretty(date)+'</div>';
-  var g=suStrip(date)+ganttHtml(date);
+  var g=attnHtml(date)+suStrip(date)+ganttHtml(date);
   if(!g&&!ALL.some(function(l){return runsSorted(l,date).length}))return h+buildOverview(date).replace(/^<h2>.*?<\/div>/,'');
   return h+g+buildOverview(date).replace(/<h2>Overview<\/h2><div class="sub"[^>]*>.*?<\/div>/,'<h3 class="gh">Hourly results</h3>');
 }
@@ -1930,7 +2144,8 @@ function buildOverview(date){
         if(ok!=null){var a=0;H.prods.forEach(function(q){a+=q.act||0});big=fmt(rnd(a));sm2="of "+fmt(H.exp);c=ok?"c-ok":"c-bad";
           if(!ok&&H.exp>0)sm2+='<br>-'+rnd(Math.max(0,(H.exp-a)/H.exp)*60)+' min'}
         else{big=fmt(H.exp);sm2=codes;c=ended?"c-warn":""}
-        h+='<td class="'+c+cc+'"><b>'+big+'</b>'+sm2+'</td>';
+        var lv=lossOf(date,l,k),clk=ok===false||(ended&&ok==null)||lv||k===curH;
+        h+='<td class="'+c+cc+(clk?' lcl':'')+'"'+(clk?' data-loss="'+l+'|'+k+'|'+date+'" title="Tap to log what lost time"':'')+'><b>'+big+'</b>'+sm2+(lv?'<span class="ltag" style="background:'+LCOL[lv.c]+'">'+lv.c+' '+lv.m+'m</span>':(ok===false?'<span class="ltag q">+ reason</span>':''))+'</td>';
       });
       h+='<td style="font-weight:700;font-size:14px">'+fmt(tot)+'</td>';
       var s=lineStatus(l,date,t),cases=s.head.split(" (")[0];
@@ -2460,16 +2675,16 @@ var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261207-061932",verT=0;
+var BUILD="20261207-065248",verT=0;
 async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261207-061932"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261207-065248"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 var LASTOD=opDay();
 function tick(){var od=opDay();if(od!==LASTOD){if(curDate()===LASTOD||!curDate()){fillDates(od);applyAll()}LASTOD=od}   // at 6am the page moves to the new plan day if you were looking at "today"
   if(!document.hidden)softRender()}
 setInterval(tick,30000);
-window.__T={suGuess:suGuess,suLink:suLink,oeeDay:oeeDay,rateOf:rateOf,schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+window.__T={engine:engine,attnItems:attnItems,huddleText:huddleText,handoffText:handoffText,paretoData:paretoData,lossMinutes:lossMinutes,actEffect:actEffect,mgrLine:mgrLine,suGuess:suGuess,suLink:suLink,oeeDay:oeeDay,rateOf:rateOf,schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
