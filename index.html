@@ -408,6 +408,11 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 @media(max-width:700px){.tcards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tcard{padding:9px 10px}.tcard b{font-size:18px}.tcard svg{width:100%}
  svg[style*="min-width"]{min-width:0!important}.tgh{margin-top:4px}}
 #qres{background:rgba(255,255,255,.98)!important}#qres button{border-bottom:1px solid rgba(200,212,230,.5)}
+.sustrip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}.sustrip .lab{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted);margin-right:4px}
+.suc{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:6px 11px;font-size:13px;min-height:34px;box-sizing:border-box;text-decoration:none;white-space:nowrap}
+.su-go{background:var(--bluebg);color:var(--accent);border:1px solid #c6dbf2}.su-go:hover{background:#d8e7f8}.su-ok{background:var(--okbg);color:var(--okfg)}
+.suc i{font-style:normal;font-weight:700;font-size:12px;border-radius:6px;padding:1px 5px}.suc i.sy{background:var(--okbg);color:var(--okfg)}.suc i.sn{background:var(--badbg);color:var(--badfg)}
+.suc .lk{font-size:12px;min-height:0;padding:0 2px}.msu{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.msu .lab{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -439,7 +444,7 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 var TRACKED=["MP4","PXM6","2A","PL1","PL2","2E"], ALL=["2A","PXM6","PL1","MP4","PL2","2E"], NH=24, DAY0=360;
 var DEF_UPC={"005307":12,"005415":6,"008184":6,"005305":12,"005306":12,"005375":6,"005381":6,"005382":6,"005383":6,"005416":6,"005417":6,"005418":6,"005419":6,"008185":6,"008246":6,"008500":6,"008545":12,"005338":6,"005339":6,"005349":6,"005361":6,"005376":6,"005403":6,"005405":6,"005406":6,"005408":6,"005409":6,"008182":8,"008183":8,"008226":6,"008227":6,"008232":6,"008252":6,"008253":6,"008225":6,"005407":6,"005362":6,"005173":6,"008175":6,"008177":6,"008179":6,"008186":6,"008234":6,"005439":12,"005401":6,"008176":6};
 var STORE="hourly_tracker_html_v2", OLDSTORE="hourly_tracker_html_v1";
-var S={cm:{},off:{},rnote:{},rates:null,labs:{},hc:{std:{},prod:{}},lab:{},syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
+var S={su:{},cm:{},off:{},rnote:{},rates:null,labs:{},hc:{std:{},prod:{}},lab:{},syncLast:"",syncMig:0,capH:20,plans:{},shift:{},useL2L:0,acts:{},mrun:{},dones:{},notes:{},running:{},upc:{},l2l:{},stamp:""};
 var REMOTE={}, RECENT={}, ARCH={}, IDX={}, HLOAD={}, TR={from:"",to:"",group:"week",metric:"sched",busy:false,msg:"",once:false};
 var showAllChips=false,SEL={},ARCHM={},TRMISS={};
 var AUTO={}, STATS={}, MISSING={}, tab=window.LITE?"Today":"Board", view="auto", l2lAt=null, l2lErr="", feedUpdated="", schedErr="", pulling=false, rT=null;
@@ -1041,6 +1046,7 @@ function applyRemote(x){
   if(kind==="m")store=S.mrun;else if(kind==="a")store=S.acts;else if(kind==="n")store=S.notes;else if(kind==="d")store=S.dones;else if(kind==="u")store=S.upc;
   else if(kind==="x"||kind==="y"){var nm=kind==="x"?"labs":"hc";if(JSON.stringify(S[nm])===JSON.stringify(val))return false;S[nm]=val||(kind==="y"?{std:{},prod:{}}:{});return true}
   else if(kind==="j"){S.lab=S.lab||{};if(val==null){if(!(key in S.lab))return false;delete S.lab[key];return true}if(JSON.stringify(S.lab[key])===JSON.stringify(val))return false;S.lab[key]=val;return true}
+  else if(kind==="t"){S.su=S.su||{};if(val==null){if(!(key in S.su))return false;delete S.su[key];return true}if(JSON.stringify(S.su[key])===JSON.stringify(val))return false;S.su[key]=val;return true}
   else if(kind==="w"){S.rnote=S.rnote||{};if(val==null){if(!(key in S.rnote))return false;delete S.rnote[key];return true}if(JSON.stringify(S.rnote[key])===JSON.stringify(val))return false;S.rnote[key]=val;return true}
   else if(kind==="q"){if(JSON.stringify(S.rates)===JSON.stringify(val))return false;S.rates=val;return true}
   else if(kind==="o"){S.off=S.off||{};if(val==null){if(!(key in S.off))return false;delete S.off[key];return true}if(JSON.stringify(S.off[key])===JSON.stringify(val))return false;S.off[key]=val;return true}
@@ -1694,6 +1700,26 @@ function buildInsights(){
   return h+(DM.view==="build"||LT.build?dmBuild():'')+(m0>=0?r2.slice(m0):'');
 }
 // ---------- Lite = manager view: are we on track? done / left, what is running, speed notes
+// ---------- Startup reports: the app opens the Microsoft Form "startups" with the answers filled in; the Form fills Table1 (Form1 tab) of the startups workbook as before.
+var SU={url:"https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=p824Vm5UsUmrQZV9b6-s3euvz32DQYBItaitOZLbNdhUNzNCWkUzRlRWU1lWMENJREwxT1o1NFJRQy4u",
+  q:{date:"r26ad9d201ff543feb0759f59fb1d1e2e",line:"rfdb0581d6d7e49d2b0375fab0300f1a0",ok:"r78e44d3be89a44afa0336c7fbbb0532e",why:"ree1f5e499ba14725948aa628fe736bf3",opp:"rc004b27d0a644c2697425c8aba4d4823"},
+  lines:["2A","PXM6","PL1","MP4","PL2","2E"]};
+function suFmtDate(d){var p=d.split("-");return (+p[1])+"/"+(+p[2])+"/"+p[0]}   // the Form's date answer is M/d/yyyy
+// Suggestion only: "Yes" when counts (L2L or typed) show up in the hour the first run is scheduled to start, "No" when the first counts come in a later hour.
+function suGuess(l,d){var runs=runsSorted(l,d);if(!runs.length)return null;var s0=runs[0].s,h0=Math.floor((s0-DAY0)/60),first=-1;
+  for(var h=0;h<NH&&first<0;h++)for(var i=0;i<runs.length;i++){var v=effAct(d,l,h,i);if(v!=null&&v>0){first=h;break}}
+  if(first<0)return {ans:"",s0:s0,why:"no counts yet"};
+  return first<=h0?{ans:"Yes",s0:s0,why:"counts in the "+clock(DAY0+first*60)+" hour, start "+clock(s0)}:{ans:"No",s0:s0,why:"first counts in the "+clock(DAY0+first*60)+" hour, start "+clock(s0)}}
+function suLink(l,d,ans){var q=SU.q,u=SU.url,v=function(x){return encodeURIComponent(JSON.stringify(x))};
+  u+="&"+q.date+"="+v(suFmtDate(d));if(SU.lines.indexOf(l)>=0)u+="&"+q.line+"="+v(l);
+  if(ans){u+="&"+q.ok+"="+v(ans);if(ans==="Yes")u+="&"+q.why+"="+v("N/A")}return u}
+function suChip(l,d,big){var k=d+"|"+l,rep=(S.su||{})[k],g=suGuess(l,d);if(!g)return "";
+  if(rep)return '<span class="suc su-ok">'+(big?'':'<b>'+l+'</b> ')+'&#10003; reported'+(rep.at?' '+new Date(rep.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):'')+(rep.ans?' ('+rep.ans+')':'')+' <button class="lk" data-suclr="'+k+'" title="Clear the reported mark">clear</button></span>';
+  var a=g.ans,t=a?'suggested '+a+': '+g.why:'start '+clock(g.s0)+', no counts yet';
+  return '<a class="suc su-go" href="'+esc(suLink(l,d,a))+'" target="_blank" rel="noopener" data-su="'+k+'|'+a+'" title="'+esc(t)+'">'+(big?'':'<b>'+l+'</b> ')+'Report startup'+(a?' <i class="'+(a==="Yes"?'sy':'sn')+'">'+a+'?</i>':'')+'</a>';}
+function suStrip(date){var ls=TRACKED.filter(function(l){return runsSorted(l,date).length});if(!ls.length)return "";
+  var n=ls.filter(function(l){return (S.su||{})[date+"|"+l]}).length;
+  return '<div class="sustrip"><span class="lab">STARTUPS '+n+' of '+ls.length+' reported</span>'+ls.map(function(l){return suChip(l,date)}).join("")+'</div>'}
 function mgrLine(l,d){
   var runs=runsSorted(l,d);if(!runs.length)return null;
   var res=engine(l,d),now=nowRel(d),live=now>=DAY0-60&&now<=DAY0+NH*60+120,past=now>DAY0+NH*60+120,idx=Math.min(NH-1,Math.floor((now-DAY0)/60)-1),last=res.hours[NH-1].A;
@@ -1731,6 +1757,7 @@ function buildMgrToday(date){
     if(r){var i=x.cur,mr=x.res.hours[NH-1].A[i],rp=r.need?Math.min(100,100*mr/r.need):0,rt=rateOf(x.l,r.item);
       h2+='<div class="mnow"><span class="lab">RUNNING NOW</span><div><b>'+esc(k6(r.item))+'</b> '+esc((r.name||'').slice(0,40))+'</div><div class="mbar xs"><i style="width:'+rp.toFixed(1)+'%"></i></div><div class="mrow sub"><span>'+fmt(rnd(mr))+' of '+fmt(rnd(r.need))+' cases</span><span>'+clock(r.s)+' &ndash; '+clock(pend(r))+'</span></div>'+(rt&&rt.rate!=null?'<div class="sub">target speed '+fmt(rt.rate)+' units/min'+(r.std&&rt.cph&&Math.abs(r.std/rt.cph-1)>=0.05?' &middot; <span class="shifted">schedule uses '+fmt(rnd(r.std))+' cases/h vs '+fmt(rnd(rt.cph))+'</span>':'')+'</div>':'')+'</div>'}
     if(nx)h2+='<div class="mnext"><span class="lab">'+(r?'NEXT':'UP NEXT')+'</span> '+clock(nx.s)+' &middot; <b>'+esc(k6(nx.item))+'</b> '+esc((nx.name||'').slice(0,34))+'</div>';
+    var sc=suChip(x.l,date,true);if(sc)h2+='<div class="msu"><span class="lab">STARTUP</span>'+sc+'</div>';
     var ns=mgrNotes(x.l,date,x.runs);
     h2+='<div class="mnotes"><span class="lab">SPEED NOTES</span>'+(ns.length?ns.slice(0,3).map(function(q){return '<div class="mnote"><b>'+esc(q.k)+'</b> '+(q.n.sug?'<span class="tg">change</span> '+esc(q.n.sug):'')+(q.n.why?(q.n.sug?'<br>':'')+'<span class="tg why">why not at speed</span> '+esc(q.n.why):'')+'</div>'}).join('')+(ns.length>3?'<div class="sub">+'+(ns.length-3)+' more on Full view &rarr; Line speeds</div>':''):'<div class="sub">none for today\'s products</div>')+
       (r?'<button class="lk" data-mnote="'+x.l+'|'+k6(r.item)+'">'+(((S.rnote||{})[x.l+"|"+k6(r.item)])?'edit':'add')+' note for '+esc(k6(r.item))+'</button>':'')+'</div>';
@@ -1863,7 +1890,7 @@ function ganttHtml(date){
 }
 function buildBoard(date){
   var h='<h2>Board</h2><div class="sub" style="margin-bottom:4px">'+dayname(date)+' '+pretty(date)+'</div>';
-  var g=ganttHtml(date);
+  var g=suStrip(date)+ganttHtml(date);
   if(!g&&!ALL.some(function(l){return runsSorted(l,date).length}))return h+buildOverview(date).replace(/^<h2>.*?<\/div>/,'');
   return h+g+buildOverview(date).replace(/<h2>Overview<\/h2><div class="sub"[^>]*>.*?<\/div>/,'<h3 class="gh">Hourly results</h3>');
 }
@@ -2416,6 +2443,9 @@ document.addEventListener("keydown",function(e){
 var installEv=null;
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();installEv=e;var b=$("bInst");if(b)b.hidden=false});
 window.addEventListener("appinstalled",function(){installEv=null;var b=$("bInst");if(b)b.hidden=true;toast("Installed")});
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-su],[data-suclr]");if(!a)return;
+  if(a.dataset.suclr){e.preventDefault();var k0=a.dataset.suclr,old=S.su[k0];delete S.su[k0];syncPush("t",k0,null);save();render();toast("Startup mark cleared",function(){S.su[k0]=old;syncPush("t",k0,old);save();render()});return}
+  var p=a.dataset.su.split("|"),k=p[0]+"|"+p[1],v={at:Date.now(),ans:p[2]||""};S.su=S.su||{};S.su[k]=v;syncPush("t",k,v);save();setTimeout(render,50);toast("Opened the startup Form for "+p[1]+". Submit it there to add the row to the workbook.")});
 document.addEventListener("click",function(e){if(e.target.id==="bInst"&&installEv){installEv.prompt();installEv=null;e.target.hidden=true}});
 function netState(){var f=$("foot");if(!f)return;f.dataset.base=f.dataset.base||f.textContent;f.textContent=f.dataset.base+(navigator.onLine?"":"  • Offline: showing the last saved schedule. Entries sync when you are back online.")}
 window.addEventListener("online",function(){netState();toast("Back online");try{pullAll()}catch(x){}});window.addEventListener("offline",function(){netState();toast("You are offline - entries are kept on this device")});
@@ -2430,16 +2460,16 @@ var lastWake=0;function wake(){if(Date.now()-lastWake<5000)return;lastWake=Date.
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();else wake()});
 window.addEventListener("focus",wake);window.addEventListener("pageshow",function(){lastWake=0;wake();tick()});window.addEventListener("pagehide",saveNow);
 // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-var BUILD="20261202-065119",verT=0;
+var BUILD="20261207-061932",verT=0;
 async function checkVersion(){if(Date.now()-verT<60000)return;verT=Date.now();try{var r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});if(!r.ok)return;var t=await r.text(),m=/var BUILD="([^"]+)"/.exec(t);
-  if(m&&m[1]!==BUILD&&m[1]!=="20261202-065119"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
+  if(m&&m[1]!==BUILD&&m[1]!=="20261207-061932"){var el=$("toast");el.innerHTML='<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';el.classList.add("on");clearTimeout(toastT)}}catch(e){}}
 setInterval(function(){if(!document.hidden)checkVersion()},300000);setTimeout(checkVersion,20000);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-reload]")){saveNow();location.reload()}});getJson("run_rates.json").then(function(j){RATES=j;if(tab==="Line speeds"||tab==="Schedule")render()}).catch(function(){});setTimeout(pullAll,400);setTimeout(function(){var y=opDay();var f=TR.from,t=TR.to;TR.from=y.slice(0,4)+"-01-01";TR.to=y;loadHistory(true).then(function(){TR.from=f;TR.to=t})},1500);setInterval(function(){if(!document.hidden)pullAll()},60000);   // L2L and schedule.json every minute while the page is on screen
 var LASTOD=opDay();
 function tick(){var od=opDay();if(od!==LASTOD){if(curDate()===LASTOD||!curDate()){fillDates(od);applyAll()}LASTOD=od}   // at 6am the page moves to the new plan day if you were looking at "today"
   if(!document.hidden)softRender()}
 setInterval(tick,30000);
-window.__T={oeeDay:oeeDay,rateOf:rateOf,schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
+window.__T={suGuess:suGuess,suLink:suLink,oeeDay:oeeDay,rateOf:rateOf,schedH:schedH,runSum:runSum,fsStats:fsStats,dayCut:dayCut,dueAt:dueAt,mgrLine:mgrLine,softRender:softRender,saveNow:saveNow,tData:tData,tLineDays:tLineDays,tVal:tVal,exportAll:exportAll,laborDay:laborDay,parseRates:parseRates,lineDev:lineDev,mcSetRun:mcSetRun,mcClear:mcClear,runMin:runMin,S:S,TR:TR,REMOTE:REMOTE,loadHistory:loadHistory,dailyData:dailyData,getAuto:function(){return AUTO},engine:engine,lineStatus:lineStatus,effHour:effHour,effTotal:effTotal,parseSchedule:parseSchedule,readRows:readRows,applyAll:applyAll,fillDates:fillDates,render:render,pullAll:pullAll,STATS:STATS,setView:function(v){view=v;render()},setTab:function(t){tab=t;render()}};
 })();
 
 </script>
