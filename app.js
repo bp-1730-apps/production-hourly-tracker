@@ -6703,6 +6703,31 @@
       "</div>"
     );
   }
+  // where a line-day's counts came from: L2L, typed in the app, or both
+  function countSource(d, l) {
+    var p = d + "|" + l + "|",
+      typed = false,
+      auto = false,
+      k;
+    for (k in S.acts) if (k.indexOf(p) === 0) { typed = true; break; }
+    if (!typed) for (k in S.mrun || {}) if (k.indexOf(p) === 0) { typed = true; break; }
+    for (k in AUTO) if (k.indexOf(p) === 0) { auto = true; break; }
+    return typed && auto ? "L2L + typed" : typed ? "typed" : auto ? "L2L" : "";
+  }
+  // today so far, per line: made vs planned for the day and vs what is due by now, time behind/ahead, count source
+  function todayRows(d) {
+    return TRACKED.map(function (l) {
+      var x = mgrLine(l, d);
+      if (!x) return null;
+      var res = x.res,
+        cut = dayCut(res, d),
+        due = 0;
+      res.runs.forEach(function (r, ri) {
+        due += dueAt(res, ri, cut);
+      });
+      return { l: l, made: x.made, need: x.need, due: due, dev: x.dev, finished: x.finished, src: countSource(d, l) };
+    }).filter(Boolean);
+  }
   function huddleData(d) {
     var y = prevDay(d),
       mon = mondayOf(d),
@@ -6746,6 +6771,7 @@
       P: P,
       acts: acts,
       risk: d === opDay() ? attnItems(d) : [],
+      now: d === opDay() ? todayRows(d) : [],
       today: TRACKED.map(function (l) {
         return mgrLine(l, d);
       }).filter(Boolean)
@@ -6780,6 +6806,20 @@
               : ", startup not reported") +
             (r.loss ? ", " + r.loss + " min loss logged" : "")
         );
+      });
+    }
+    if (D.now.length) {
+      var tm = 0,
+        tn = 0,
+        tdue = 0;
+      D.now.forEach(function (r) {
+        tm += r.made;
+        tn += r.need;
+        tdue += r.due;
+      });
+      o.push("", "TODAY SO FAR (" + clock(nowRel(d)) + "): " + fmt(rnd(tm)) + " made of " + fmt(rnd(tdue)) + " due by now (" + (tdue ? Math.round((100 * tm) / tdue) : 0) + "%), " + fmt(rnd(tn)) + " planned for the day");
+      D.now.forEach(function (r) {
+        o.push("- " + r.l + ": " + fmt(rnd(r.made)) + " of " + fmt(rnd(r.due)) + " due" + (r.finished ? ", done for the day" : Math.abs(r.dev) < 1 ? ", on schedule" : ", " + fmtMin(r.dev) + (r.dev > 0 ? " behind" : " ahead")) + (r.src ? " (" + r.src + ")" : ", no counts yet"));
       });
     }
     if (D.P.length) {
@@ -6920,6 +6960,10 @@
               '</b></td><td class="u-tc">' +
               (r.nc ? '<span class="sub">no counts</span> / ' : fmt(rnd(r.made)) + " / ") +
               fmt(rnd(r.need)) +
+              (function () {
+                var cs = r.nc ? "" : countSource(D.y, r.l);
+                return cs && cs !== "L2L" ? '<div class="sub">' + cs + "</div>" : "";
+              })() +
               '</td><td class="' +
               (r.nc ? "c-mut" : p >= 95 ? "c-ok" : p >= 85 ? "c-warn" : "c-bad") +
               '" style="text-align:center"><b>' +
@@ -6937,6 +6981,42 @@
               '</td><td class="u-tc">' +
               (r.lab && r.lab.lbs ? "$" + (r.lab.cost / r.lab.lbs).toFixed(3) : "&ndash;") +
               "</td></tr>"
+            );
+          })
+          .join("") +
+        "</tbody></table></div>";
+    }
+    if (D.now.length) {
+      var nm = 0,
+        nd = 0,
+        nn = 0;
+      D.now.forEach(function (r) {
+        nm += r.made;
+        nd += r.due;
+        nn += r.need;
+      });
+      h +=
+        '<h3 class="gh">Today so far <span class="sub u-fw4">' +
+        clock(nowRel(d)) +
+        " &middot; " +
+        fmt(rnd(nm)) +
+        " made of " +
+        fmt(rnd(nd)) +
+        " due by now (" +
+        (nd ? Math.round((100 * nm) / nd) : 0) +
+        "%) &middot; " +
+        fmt(rnd(nn)) +
+        ' planned for the day</span></h3><div class="card tw"><table class="hr u-m0"><thead><tr><th>LINE</th><th class="c">MADE / DUE NOW</th>' +
+        '<th class="c">%</th><th class="c">STATUS</th><th class="c">COUNTS FROM</th></tr></thead><tbody>' +
+        D.now
+          .map(function (r) {
+            var p = r.due > 0.5 ? (100 * r.made) / r.due : null;
+            return (
+              "<tr><td><b>" + r.l + '</b></td><td class="u-tc">' + fmt(rnd(r.made)) + " / " + fmt(rnd(r.due)) +
+              '</td><td class="' + (p == null ? "c-mut" : p >= 95 ? "c-ok" : p >= 85 ? "c-warn" : "c-bad") + ' u-tc"><b>' +
+              (p == null ? "&ndash;" : Math.round(p) + "%") + '</b></td><td class="u-tc">' +
+              (r.finished ? "done for the day" : Math.abs(r.dev) < 1 ? "on schedule" : fmtMin(r.dev) + (r.dev > 0 ? " behind" : " ahead")) +
+              '</td><td class="u-tc">' + (r.src || '<span class="sub">no counts yet</span>') + "</td></tr>"
             );
           })
           .join("") +
@@ -10802,7 +10882,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261208-104051",
+  var BUILD = "20261208-143122",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -10813,7 +10893,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261208-104051") {
+      if (m && m[1] !== BUILD && m[1] !== "20261208-143122") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
