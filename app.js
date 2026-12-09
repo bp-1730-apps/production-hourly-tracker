@@ -3937,7 +3937,7 @@
         (function () {
           var fu = firstUnits(l, date);
           return fu
-            ? '<span class="sut st-' + startClass(fu).replace(" ", "") + '" title="First ' + fu.src + " units in the " + clock(fu.ps) + "-" + clock(fu.pe) + " pitch (" + fmt(rnd(fu.units)) + " units); estimated from the " + fu.how + '">' + fu.src + " first units " + startText(fu, true) + "</span>"
+            ? '<span class="sut st-' + startClass(fu).replace(" ", "") + '" title="First ' + fu.src + " units in the " + clock(fu.ps) + "-" + clock(fu.pe) + " pitch (" + fmt(rnd(fu.units)) + " units); estimated from the " + fu.how + "; compared with the start " + clock(fu.sched) + (fu.plan0 !== fu.sched ? ", moved from " + clock(fu.plan0) : "") + '">' + fu.src + " first units " + startText(fu, true) + (fu.plan0 !== fu.sched ? " vs moved start " + clock(fu.sched) : "") + "</span>"
             : "";
         })() +
         "</div></div>" +
@@ -5836,7 +5836,9 @@
   function firstUnitsCalc(l, d) {
     var runs = runsSorted(l, d);
     if (!runs.length) return null;
-    var s0 = runs[0].ps != null ? runs[0].ps : runs[0].s,
+    // compare with the schedule as it stands now: a start moved with "Line started" (or a re-loaded schedule) is the plan
+    var s0 = runs[0].s,
+      p0 = runs[0].ps != null ? runs[0].ps : s0,
       codes = {},
       pits = [];
     runs.forEach(function (r) {
@@ -5876,7 +5878,7 @@
           var key = akey(d, l, h, i);
           if (key in S.acts && S.acts[key] > 0) {
             var t = DAY0 + h * 60;
-            return { t: t, ps: t, pe: t + 60, units: S.acts[key], how: "first typed hourly count", sched: s0, delta: t - s0, src: "typed" };
+            return { t: t, ps: t, pe: t + 60, units: S.acts[key], how: "first typed hourly count", sched: s0, plan0: p0, delta: t - s0, src: "typed" };
           }
         }
       return null;
@@ -5895,7 +5897,7 @@
     }
     var est = upm > 0 ? Math.max(f.ps, f.pe - f.a / upm) : f.ps;
     if (!(upm > 0)) how = "start of the first pitch with units";
-    return { t: est, ps: f.ps, pe: f.pe, units: f.a, how: how, sched: s0, delta: est - s0, src: "L2L" };
+    return { t: est, ps: f.ps, pe: f.pe, units: f.a, how: how, sched: s0, plan0: p0, delta: est - s0, src: "L2L" };
   }
   function startClass(fu) {
     return !fu ? "" : fu.delta < -START_TOL ? "early" : fu.delta > START_TOL ? "late" : "on time";
@@ -5913,7 +5915,7 @@
         ans: fu.delta > START_TOL ? "No" : "Yes",
         s0: fu.sched,
         fu: fu,
-        why: "first " + fu.src + " units ~" + clock(fu.t) + " (" + fu.how + "), scheduled " + clock(fu.sched) + ": " + startText(fu, true).replace(/&middot;/g, "-")
+        why: "first " + fu.src + " units ~" + clock(fu.t) + " (" + fu.how + "), scheduled " + clock(fu.sched) + (fu.plan0 !== fu.sched ? " (moved from " + clock(fu.plan0) + ")" : "") + ": " + startText(fu, true).replace(/&middot;/g, "-")
       };
     var runs = runsSorted(l, d);
     if (!runs.length) return null;
@@ -11023,7 +11025,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261209-070358",
+  var BUILD = "20261209-081207",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11034,7 +11036,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261209-070358") {
+      if (m && m[1] !== BUILD && m[1] !== "20261209-081207") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
