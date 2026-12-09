@@ -490,9 +490,27 @@
     var o = (S.off || {})[date + "|" + line] || {},
       c = 0,
       C = 0;
+    if (o.v === 2) {
+      // moved schedule: o.t lists every product in its new order as [index in the planned schedule, start minute]
+      var seen = {},
+        out = [];
+      (o.t || []).forEach(function (q) {
+        var x = r[q[0]];
+        if (!x || seen[q[0]]) return;
+        seen[q[0]] = 1;
+        out.push(Object.assign({}, x, { s: q[1], e: q[1] + (x.e - x.s), ps: x.s, oi: q[0] }));
+      });
+      r.forEach(function (x, i) {
+        if (!seen[i]) out.push(Object.assign({}, x, { ps: x.s, oi: i })); // product added to the schedule after the move
+      });
+      return out.map(function (y) {
+        C = runBreaks(y, C);
+        return y;
+      });
+    }
     return r.map(function (x, i) {
-      c += +o[i] || 0;
-      var y = Object.assign({}, x, { s: x.s + c, e: x.e + c, ps: x.s });
+      c += +o[i] || 0; // older format: minutes added to this run and every later one
+      var y = Object.assign({}, x, { s: x.s + c, e: x.e + c, ps: x.s, oi: i });
       C = runBreaks(y, C);
       return y;
     });
@@ -562,35 +580,133 @@
     m = ((Math.round(m) % 1440) + 1440) % 1440;
     return pad(Math.floor(m / 60)) + ":" + pad(m % 60);
   }
-  function setShift(d, l, ri, m) {
+  // Move a product to a new start time. The products are put back in start-time order; the ones after the moved
+  // product follow it with their own changeover gaps, and a gap the move leaves behind is closed.
+  // keep = true (the "Line started" box): the order stays and the whole line moves with the first product.
+  function setShift(d, l, ri, m, keep) {
     var rs = runsSorted(l, d);
-    if (!rs[ri] || m == null) return;
-    var k = d + "|" + l,
-      o = Object.assign({}, S.off[k] || {}),
-      delta = m - rs[ri].s;
-    if (!delta) return;
-    o[ri] = Math.round(((+o[ri] || 0) + delta) * 1000) / 1000;
-    if (!o[ri]) delete o[ri];
-    if (Object.keys(o).length) {
-      S.off[k] = o;
-      syncPush("o", k, o);
-    } else {
-      delete S.off[k];
-      syncPush("o", k, null);
-    }
-    save();
+    if (!rs[ri] || m == null || Math.round(m) === Math.round(rs[ri].s)) return;
+    var it = rs.map(function (r, i) {
+        return { oi: r.oi, s: r.s, dur: r.e - r.s, gap: i ? Math.max(0, r.s - rs[i - 1].e) : -1, cp: i };
+      }),
+      gs = it.filter(function (x) {
+        return x.gap > 0;
+      }),
+      gDef = gs.length
+        ? gs.reduce(function (a, x) {
+            return a + x.gap;
+          }, 0) / gs.length
+        : 0,
+      mv = it[ri],
+      order = it.filter(function (x) {
+        return x !== mv;
+      }),
+      pos = keep ? ri : 0;
+    if (!keep)
+      while (pos < order.length && order[pos].s <= m) pos++;
+    order.splice(pos, 0, mv);
+    var start0 = it[0].s,
+      t = null;
+    order.forEach(function (x, k) {
+      var st;
+      if (x === mv) st = k === 0 ? m : Math.max(m, t);
+      else if (k === 0) st = start0;
+      else if (keep && k < ri) st = x.s; // products before the one moved keep their times
+      else st = t + (x.gap >= 0 ? x.gap : gDef);
+      x.ns = Math.round(st);
+      t = x.ns + x.dur;
+    });
+    applyOrder(d, l, order);
   }
   function resetShift(d, l, ri) {
+    var rs = runsSorted(l, d);
+    if (ri !== "all") {
+      if (rs[ri]) setShift(d, l, ri, rs[ri].ps);
+      return;
+    }
+    var it = rs.map(function (r, i) {
+      return { oi: r.oi, cp: i, ns: r.ps };
+    });
+    it.sort(function (a, b) {
+      return a.oi - b.oi;
+    });
+    applyOrder(d, l, it);
+  }
+  // order: products in their new sequence, each { oi: planned index, cp: current position, ns: new start }.
+  // Typed counts, Done ticks, run totals and running flags are stored by position, so they move with their product.
+  function applyOrder(d, l, order) {
     var k = d + "|" + l,
-      o = Object.assign({}, S.off[k] || {});
-    if (ri === "all") o = {};
-    else delete o[ri];
-    if (Object.keys(o).length) {
-      S.off[k] = o;
-      syncPush("o", k, o);
-    } else {
+      map = {},
+      moved = false,
+      pfx = k + "|";
+    order.forEach(function (x, n) {
+      map[x.cp] = n;
+      if (x.cp !== n) moved = true;
+    });
+    if (moved) {
+      var remap = function (obj, kind, keyPos) {
+        var take = {};
+        Object.keys(obj).forEach(function (key) {
+          if (key.indexOf(pfx) !== 0) return;
+          var p = key.split("|"),
+            cp = +p[keyPos];
+          if (!(cp in map) || map[cp] === cp) return;
+          take[key] = obj[key];
+          delete obj[key];
+        });
+        var put = {};
+        Object.keys(take).forEach(function (key) {
+          var p = key.split("|");
+          p[keyPos] = String(map[+p[keyPos]]);
+          put[p.join("|")] = take[key];
+        });
+        Object.keys(take).forEach(function (key) {
+          if (!(key in put)) syncPush(kind, key, null);
+        });
+        Object.keys(put).forEach(function (key) {
+          obj[key] = put[key];
+          syncPush(kind, key, put[key]);
+        });
+      };
+      remap(S.acts, "a", 3);
+      remap(S.dones, "d", 2);
+      remap(S.mrun || (S.mrun = {}), "m", 2);
+      var rn = S.running[k];
+      if (rn) {
+        var nr = {};
+        Object.keys(rn).forEach(function (cp) {
+          nr[cp in map ? map[cp] : cp] = rn[cp];
+        });
+        Object.keys(rn).forEach(function (cp) {
+          if (!(cp in nr)) syncPush("r", k + "|" + cp, null);
+        });
+        Object.keys(nr).forEach(function (cp) {
+          syncPush("r", k + "|" + cp, nr[cp]);
+        });
+        S.running[k] = nr;
+      }
+    }
+    var base = allRunsOf(l, d)
+        .filter(function (x) {
+          return x.s != null;
+        })
+        .sort(function (a, b) {
+          return a.s - b.s;
+        }),
+      asPlan = order.every(function (x, n) {
+        return x.oi === n && base[n] && Math.round(base[n].s) === x.ns;
+      });
+    if (asPlan) {
       delete S.off[k];
       syncPush("o", k, null);
+    } else {
+      S.off[k] = {
+        v: 2,
+        t: order.map(function (x) {
+          return [x.oi, x.ns];
+        })
+      };
+      syncPush("o", k, S.off[k]);
     }
     save();
   }
@@ -3565,11 +3681,11 @@
         hhmm(rr.s) +
         '"></label><span class="sub">planned ' +
         clock(rr.ps != null ? rr.ps : rr.s) +
-        ". Changing it moves this run and every later run on " +
+        ". Changing it puts " +
         l +
-        ".</span>" +
-        ((S.off[d + "|" + l] || {})[ri]
-          ? ' <button class="lk" data-shreset="' + l + "|" + ri + '">undo this shift</button>'
+        "'s products back in start-time order: the ones after it follow with their changeovers, and a gap it leaves is closed.</span>" +
+        (rr.ps != null && Math.round(rr.ps) !== Math.round(rr.s)
+          ? ' <button class="lk" data-shreset="' + l + "|" + ri + '">back to planned time</button>'
           : "") +
         "</div>";
     for (var h = 0; h < NH; h++) {
@@ -3926,7 +4042,7 @@
             "</div>"
           );
         })() +
-        '<div class="shl"><label>Line started <input type="time" step="60" data-shl="' +
+        '<div class="shl"><label>Line started <input type="time" step="60" data-shall="1" data-shl="' +
         l +
         '" data-shri="0" value="' +
         hhmm(res.runs[0].s) +
@@ -10385,7 +10501,7 @@
     if (t.dataset.shl) {
       var sm2 = shiftMin(t.value);
       if (sm2 == null) return;
-      setShift(curDate(), t.dataset.shl, +t.dataset.shri, sm2);
+      setShift(curDate(), t.dataset.shl, +t.dataset.shri, sm2, !!t.dataset.shall);
       applyAll();
       render();
       return;
@@ -11025,7 +11141,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261209-081207",
+  var BUILD = "20261209-092702",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11036,7 +11152,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261209-081207") {
+      if (m && m[1] !== BUILD && m[1] !== "20261209-092702") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");

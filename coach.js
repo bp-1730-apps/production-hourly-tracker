@@ -157,7 +157,12 @@
         ctx: "The scheduler pushed PL2's 001853 from 4:00 to 4:30 PM on purpose.",
         task: "Open 001853's <b>▼</b> and set <b>This product started at</b> to <b>4:30 PM</b>.",
         check: function () {
-          return +(((S().off || {})["2026-11-17|PL2"] || {})[1] || 0) > 0;
+          var o = (S().off || {})["2026-11-17|PL2"] || {};
+          return o.v === 2
+            ? (o.t || []).some(function (q) {
+                return q[0] === 1 && q[1] >= 985;
+              })
+            : +(o[1] || 0) > 0;
         },
         ok: "Planned moves only. A late startup (like PXM6's) stays as time behind, with a reason."
       },
