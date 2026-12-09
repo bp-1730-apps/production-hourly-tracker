@@ -910,7 +910,13 @@
       var runs = runsSorted(line, date);
       if (!runs.length) return;
       var st = { records: 0, no_time: 0, blank_actual: 0, no_code: 0, used: 0, no_units: 0, off_schedule: 0, by_schedule: 0 },
-        units = {};
+        units = {},
+        // early start: units made before 6am by today's startup count in today's first hour;
+        // the same pitches are left out of the previous day so nothing is counted twice
+        fu0 = firstUnitsCalc(line, date),
+        early = fu0 && fu0.src === "L2L" && fu0.ps < shift ? fu0.ps : shift,
+        fuN = runsSorted(line, nx).length ? firstUnitsCalc(line, nx) : null,
+        cutN = fuN && fuN.src === "L2L" && fuN.ps < shift ? fuN.ps + 1440 : Infinity;
       recsFor(line, date)
         .concat(recsFor(line, nx))
         .forEach(function (r) {
@@ -928,6 +934,7 @@
             st.blank_actual++;
             return;
           }
+          if (ps >= cutN) return; // tomorrow's early startup
           if (!k) {
             var mid = (ps + pe) / 2,
               found = false,
@@ -963,7 +970,7 @@
           }
           for (var h = 0; h < NH; h++) {
             var hs = shift + 60 * h,
-              ov = Math.max(0, Math.min(pe, hs + 60) - Math.max(ps, hs));
+              ov = Math.max(0, Math.min(pe, hs + 60) - Math.max(ps, h === 0 ? Math.min(hs, early) : hs));
             if (ov > 0) units[h + "|" + k] = (units[h + "|" + k] || 0) + (a * ov) / (pe - ps);
           }
         });
@@ -3927,6 +3934,12 @@
         (S.off[date + "|" + l]
           ? '<span class="tg">schedule shifted</span><button class="lk" data-shreset="' + l + '|all">back to plan</button>'
           : '<span class="sub">planned ' + clock(res.runs[0].s) + "</span>") +
+        (function () {
+          var fu = firstUnits(l, date);
+          return fu
+            ? '<span class="sut st-' + startClass(fu).replace(" ", "") + '" title="First ' + fu.src + " units in the " + clock(fu.ps) + "-" + clock(fu.pe) + " pitch (" + fmt(rnd(fu.units)) + " units); estimated from the " + fu.how + '">' + fu.src + " first units " + startText(fu, true) + "</span>"
+            : "";
+        })() +
         "</div></div>" +
         rows +
         '<div class="slf"><span class="sub">Behind schedule on the clock, changeovers included: ' +
@@ -4724,6 +4737,14 @@
       ]
     ],
     [
+      "Startups (first units from L2L)",
+      [
+        ["stOk", "Started on time or early (%)", "p"],
+        ["stAvg", "Average start vs plan (min, + late / - early)", "n1"],
+        ["stN", "Line-days with a detected start", "n"]
+      ]
+    ],
+    [
       "Time and changeovers",
       [
         ["sch", "Scheduled hours (incl. changeovers)", "n1"],
@@ -4798,7 +4819,10 @@
       sn: 0,
       sd: 0,
       off: 0,
-      sr: 0
+      sr: 0,
+      stN: 0,
+      stOk: 0,
+      stD: 0
     };
   }
   function tVal(a, k) {
@@ -4814,6 +4838,12 @@
         return Object.keys(a.ps).length;
       case "ld":
         return a.ld;
+      case "stN":
+        return a.stN;
+      case "stOk":
+        return a.stN > 0 ? (100 * a.stOk) / a.stN : null;
+      case "stAvg":
+        return a.stN > 0 ? a.stD / a.stN : null;
       case "made":
         return a.madeNeed > 0 ? a.made : null;
       case "att":
@@ -4943,6 +4973,12 @@
       a.cap += capH();
       a.co += z.rs.length - 1;
       a.sch += schedH(z.l, z.d);
+      var fu = firstUnits(z.l, z.d);
+      if (fu) {
+        a.stN++;
+        a.stD += fu.delta;
+        if (fu.delta <= START_TOL) a.stOk++;
+      }
       var oe = oeeDay(z.l, z.d, z.rs);
       if (oe) {
         a.oR += oe.rh;
@@ -5440,7 +5476,11 @@
         "Labor $/case",
         "Labor $/lb",
         "Adjusted",
-        "Note"
+        "Note",
+        "Planned start",
+        "First units (est.)",
+        "Start vs plan (min, + late)",
+        "Start source"
       ]
     ];
     LD.forEach(function (z) {
@@ -5488,7 +5528,11 @@
             lb ? r2(x.cost / lb, 4) : "",
             x.adj && Object.keys(x.adj).length ? "yes" : "",
             x.note || ""
-          ]
+          ],
+          (function () {
+            var fu = firstUnits(z.l, z.d);
+            return fu ? [clock(fu.sched), clock(fu.t), Math.round(fu.delta), fu.src] : ["", "", "", ""];
+          })()
         )
       );
     });
@@ -5780,7 +5824,97 @@
     return +p[1] + "/" + +p[2] + "/" + p[0];
   } // the Form's date answer is M/d/yyyy
   // Suggestion only: "Yes" when counts (L2L or typed) show up in the hour the first run is scheduled to start, "No" when the first counts come in a later hour.
+  // ---------- actual start: when the line first made units, from L2L (or typed hourly counts when L2L has none)
+  var START_TOL = 10; // minutes either side of the scheduled start that still count as "on time"
+  var FUC = { dv: -1, m: {} };
+  function firstUnits(l, d) {
+    if (FUC.dv !== DV) FUC = { dv: DV, m: {} };
+    var key = l + "|" + d;
+    if (!(key in FUC.m)) FUC.m[key] = firstUnitsCalc(l, d);
+    return FUC.m[key];
+  }
+  function firstUnitsCalc(l, d) {
+    var runs = runsSorted(l, d);
+    if (!runs.length) return null;
+    var s0 = runs[0].ps != null ? runs[0].ps : runs[0].s,
+      codes = {},
+      pits = [];
+    runs.forEach(function (r) {
+      if (k6(r.item)) codes[k6(r.item)] = r;
+    });
+    recsFor(l, d)
+      .concat(recsFor(l, addDays(d, 1)))
+      .forEach(function (r) {
+        var ps = pitchMin(r.pitch_start, d),
+          pe = pitchMin(r.pitch_end, d),
+          a = recActual(r),
+          k = recCode(r);
+        if (ps == null || a == null || a <= 0) return;
+        if (k && !codes[k]) return; // another day's product still running past 6am
+        if (pe == null || pe <= ps) pe = ps + 60;
+        if (ps < s0 - 240 || ps >= DAY0 + NH * 60) return;
+        pits.push({ ps: ps, pe: pe, a: a, k: k });
+      });
+    pits.sort(function (x, y) {
+      return x.ps - y.ps;
+    });
+    // the start = the earliest pitch of the unbroken run of producing pitches that reaches the planned start
+    // (a non-producing pitch in between means those earlier units were the previous day's run, not this startup)
+    var j = -1;
+    for (var q = 0; q < pits.length; q++)
+      if (pits[q].pe > s0) {
+        j = q;
+        break;
+      }
+    if (j < 0) j = pits.length - 1;
+    while (j > 0 && pits[j - 1].pe >= pits[j].ps - 0.5 && pits[j - 1].ps >= s0 - 240) j--;
+    var f = pits[j];
+    if (!f) {
+      // no L2L units: fall back to the first hour with a typed count (hour precision)
+      for (var h = 0; h < NH; h++)
+        for (var i = 0; i < runs.length; i++) {
+          var key = akey(d, l, h, i);
+          if (key in S.acts && S.acts[key] > 0) {
+            var t = DAY0 + h * 60;
+            return { t: t, ps: t, pe: t + 60, units: S.acts[key], how: "first typed hourly count", sched: s0, delta: t - s0, src: "typed" };
+          }
+        }
+      return null;
+    }
+    // L2L gives units per pitch, not a start time: assume the line ran at its real speed (next pitch) until the pitch ended,
+    // so start = pitch end - units / speed, never before the pitch start. Falls back to the Line speeds target, then the pitch start.
+    var n1 = pits[j + 1],
+      nx = n1 && n1.ps >= f.pe - 0.5 && n1.ps <= f.pe + 0.5 ? n1 : null,
+      upm = nx ? nx.a / (nx.pe - nx.ps) : 0,
+      how = "speed of the next pitch";
+    if (!(upm > 0)) {
+      var rr = (f.k && codes[f.k]) || runs[0],
+        rt = rateOf(l, rr.item);
+      upm = rt && rt.rate > 0 ? rt.rate : 0;
+      how = "target speed";
+    }
+    var est = upm > 0 ? Math.max(f.ps, f.pe - f.a / upm) : f.ps;
+    if (!(upm > 0)) how = "start of the first pitch with units";
+    return { t: est, ps: f.ps, pe: f.pe, units: f.a, how: how, sched: s0, delta: est - s0, src: "L2L" };
+  }
+  function startClass(fu) {
+    return !fu ? "" : fu.delta < -START_TOL ? "early" : fu.delta > START_TOL ? "late" : "on time";
+  }
+  function startText(fu, short) {
+    if (!fu) return "";
+    var c = startClass(fu),
+      m = Math.round(Math.abs(fu.delta));
+    return (short ? "" : "started ") + "~" + clock(fu.t) + " &middot; " + (c === "on time" ? "on time" + (m && !short ? " (" + (fu.delta < 0 ? "-" : "+") + m + " min)" : "") : m + " min " + c);
+  }
   function suGuess(l, d) {
+    var fu = firstUnits(l, d);
+    if (fu)
+      return {
+        ans: fu.delta > START_TOL ? "No" : "Yes",
+        s0: fu.sched,
+        fu: fu,
+        why: "first " + fu.src + " units ~" + clock(fu.t) + " (" + fu.how + "), scheduled " + clock(fu.sched) + ": " + startText(fu, true).replace(/&middot;/g, "-")
+      };
     var runs = runsSorted(l, d);
     if (!runs.length) return null;
     var s0 = runs[0].s,
@@ -5825,6 +5959,7 @@
         "&#10003; reported" +
         (rep.at ? " " + new Date(rep.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "") +
         (rep.ans ? " (" + rep.ans + ")" : "") +
+        (g.fu ? ' <small class="sut st-' + startClass(g.fu).replace(" ", "") + '">' + startText(g.fu, true) + "</small>" : "") +
         ' <button class="lk" data-suclr="' +
         k +
         '" title="Clear the reported mark">clear</button></span>'
@@ -5844,6 +5979,7 @@
       (big ? "" : "<b>" + l + "</b> ") +
       "Report startup" +
       (a ? ' <i class="' + (a === "Yes" ? "sy" : "sn") + '">' + a + "?</i>" : "") +
+      (g.fu ? ' <small class="sut st-' + startClass(g.fu).replace(" ", "") + '">' + startText(g.fu, true) + "</small>" : "") +
       "</a>"
     );
   }
@@ -6725,7 +6861,7 @@
       res.runs.forEach(function (r, ri) {
         due += dueAt(res, ri, cut);
       });
-      return { l: l, made: x.made, need: x.need, due: due, dev: x.dev, finished: x.finished, src: countSource(d, l) };
+      return { l: l, made: x.made, need: x.need, due: due, dev: x.dev, finished: x.finished, src: countSource(d, l), fu: firstUnits(l, d) };
     }).filter(Boolean);
   }
   function huddleData(d) {
@@ -6738,6 +6874,7 @@
         var r = dayRow(l, y);
         if (!r) return;
         rows.push(r);
+        r.fu = firstUnits(l, y);
         r.nc = r.made < 0.5;
         if (!r.nc) {
           T.need += r.need;
@@ -6804,6 +6941,7 @@
             (r.su
               ? ", startup " + (r.su.ans === "No" ? "LATE" : r.su.ans === "Yes" ? "on time" : "reported")
               : ", startup not reported") +
+            (r.fu ? " (" + startText(r.fu).replace(/&middot;/g, "-") + ")" : "") +
             (r.loss ? ", " + r.loss + " min loss logged" : "")
         );
       });
@@ -6819,7 +6957,7 @@
       });
       o.push("", "TODAY SO FAR (" + clock(nowRel(d)) + "): " + fmt(rnd(tm)) + " made of " + fmt(rnd(tdue)) + " due by now (" + (tdue ? Math.round((100 * tm) / tdue) : 0) + "%), " + fmt(rnd(tn)) + " planned for the day");
       D.now.forEach(function (r) {
-        o.push("- " + r.l + ": " + fmt(rnd(r.made)) + " of " + fmt(rnd(r.due)) + " due" + (r.finished ? ", done for the day" : Math.abs(r.dev) < 1 ? ", on schedule" : ", " + fmtMin(r.dev) + (r.dev > 0 ? " behind" : " ahead")) + (r.src ? " (" + r.src + ")" : ", no counts yet"));
+        o.push("- " + r.l + ": " + fmt(rnd(r.made)) + " of " + fmt(rnd(r.due)) + " due" + (r.fu ? ", " + startText(r.fu).replace(/&middot;/g, "-") : "") + (r.finished ? ", done for the day" : Math.abs(r.dev) < 1 ? ", on schedule" : ", " + fmtMin(r.dev) + (r.dev > 0 ? " behind" : " ahead")) + (r.src ? " (" + r.src + ")" : ", no counts yet"));
       });
     }
     if (D.P.length) {
@@ -6976,6 +7114,7 @@
                     ? "on time"
                     : "reported"
                 : '<span class="sub">not reported</span>') +
+              (r.fu ? '<div class="sut st-' + startClass(r.fu).replace(" ", "") + '">' + startText(r.fu, true) + "</div>" : "") +
               '</td><td class="u-tc">' +
               (r.loss || "&ndash;") +
               '</td><td class="u-tc">' +
@@ -7007,7 +7146,7 @@
         "%) &middot; " +
         fmt(rnd(nn)) +
         ' planned for the day</span></h3><div class="card tw"><table class="hr u-m0"><thead><tr><th>LINE</th><th class="c">MADE / DUE NOW</th>' +
-        '<th class="c">%</th><th class="c">STATUS</th><th class="c">COUNTS FROM</th></tr></thead><tbody>' +
+        '<th class="c">%</th><th class="c">STARTED</th><th class="c">STATUS</th><th class="c">COUNTS FROM</th></tr></thead><tbody>' +
         D.now
           .map(function (r) {
             var p = r.due > 0.5 ? (100 * r.made) / r.due : null;
@@ -7015,6 +7154,8 @@
               "<tr><td><b>" + r.l + '</b></td><td class="u-tc">' + fmt(rnd(r.made)) + " / " + fmt(rnd(r.due)) +
               '</td><td class="' + (p == null ? "c-mut" : p >= 95 ? "c-ok" : p >= 85 ? "c-warn" : "c-bad") + ' u-tc"><b>' +
               (p == null ? "&ndash;" : Math.round(p) + "%") + '</b></td><td class="u-tc">' +
+              (r.fu ? '<span class="sut st-' + startClass(r.fu).replace(" ", "") + '">' + startText(r.fu, true) + "</span>" : '<span class="sub">no units yet</span>') +
+              '</td><td class="u-tc">' +
               (r.finished ? "done for the day" : Math.abs(r.dev) < 1 ? "on schedule" : fmtMin(r.dev) + (r.dev > 0 ? " behind" : " ahead")) +
               '</td><td class="u-tc">' + (r.src || '<span class="sub">no counts yet</span>') + "</td></tr>"
             );
@@ -10882,7 +11023,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261208-143122",
+  var BUILD = "20261209-070358",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -10893,7 +11034,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261208-143122") {
+      if (m && m[1] !== BUILD && m[1] !== "20261209-070358") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
@@ -10947,6 +11088,7 @@
   }
   setInterval(tick, 30000);
   window.__T = {
+    firstUnits: firstUnits,
     getTab: function () {
       return tab;
     },
