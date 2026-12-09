@@ -3784,6 +3784,7 @@
     (blocks = out.blocks), (pills = out.pills), (any = out.any);
     if (!any) return h + '<div class="card note-card">No schedule for ' + pretty(date) + ".</div>";
     var nc = (blocks.match(/class="card sl"/g) || []).length;
+    h += timelineHtml(date, now);
     h +=
       '<div class="jump"><span class="lab">LINES</span>' +
       pills +
@@ -3800,6 +3801,137 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-mcclear="day">Clear manual counts, all lines this day</button><button class="btn" data-mcclear="all">Clear ALL manual counts</button></div>';
     return h;
   }
+  // ---------- Timeline: every line on one time grid; drag a product (or use the arrow keys) to move it
+  var TL_SNAP = 5, // minutes a drag snaps to
+    TL_PXH = 72; // width of one hour on the grid, in pixels
+  function timelineHtml(date, now) {
+    var L = [],
+      lo = Infinity,
+      hi = -Infinity;
+    TRACKED.forEach(function (l) {
+      var rs = runsSorted(l, date);
+      if (!rs.length) return;
+      L.push({ l: l, rs: rs });
+      rs.forEach(function (r) {
+        lo = Math.min(lo, r.s);
+        hi = Math.max(hi, pend(r));
+      });
+    });
+    if (!L.length) return "";
+    var today = date === opDay();
+    if (today) {
+      lo = Math.min(lo, now);
+      hi = Math.max(hi, now);
+    }
+    lo = Math.floor(lo / 60) * 60;
+    hi = Math.ceil(hi / 60) * 60 + 60;
+    var span = hi - lo,
+      W = (span / 60) * TL_PXH,
+      pc = function (m) {
+        return ((100 * (m - lo)) / span).toFixed(3) + "%";
+      },
+      ticks = "";
+    for (var m = lo; m <= hi; m += 60)
+      ticks += '<span class="sgk" style="left:' + pc(m) + '">' + (m < hi ? clock(m).replace(":00", "") : "") + "</span>";
+    var rows = L.map(function (x) {
+      var bl = x.rs
+        .map(function (r, ri) {
+          var e = pend(r),
+            dn = (S.dones[date + "|" + x.l + "|" + ri] != null),
+            mv = r.ps != null && Math.round(r.ps) !== Math.round(r.s),
+            run = today && r.s <= now && now < e && !dn,
+            nm = String(r.name || "").replace(/^SIGNATURE CAFE\s+/i, ""),
+            lab = x.l + " " + k6(r.item) + " " + clock(r.s) + " to " + clock(e) + (mv ? ", moved from " + clock(r.ps) : "") + (dn ? ", done" : "");
+          return (
+            '<div class="sgb' + (dn ? " dn" : "") + (mv ? " mv" : "") + (run ? " run" : "") + '" role="button" tabindex="0" data-k="tl|' + x.l + "|" + r.oi +
+            '" data-tll="' + x.l + '" data-tlri="' + ri + '" data-s="' + r.s + '" style="left:' + pc(r.s) + ";width:calc(" + pc(lo + (e - r.s)) + ' - 2px)" title="' +
+            esc(lab) + '. Drag to move; tap for detail." aria-label="' + esc(lab) + '. Arrow keys move it 5 minutes, Shift plus arrow 15, Enter opens detail."><b>' +
+            k6(r.item) + '</b> <span class="sgt">' + clock(r.s) + "</span><i>" + esc(nm) + "</i></div>"
+          );
+        })
+        .join("");
+      return '<div class="sgr"><div class="sgl">' + x.l + '</div><div class="sgtr" data-lo="' + lo + '" data-span="' + span + '">' + bl + "</div></div>";
+    }).join("");
+    return (
+      '<h3 class="gh">Timeline <span class="sub u-fw4">drag a product to a new time; the products after it follow and the order updates &middot; tap one for its detail</span></h3>' +
+      '<div class="card sgw"><div class="sgin" style="width:calc(' + Math.round(W) + 'px + 64px)"><div class="sgr sgh"><div class="sgl"></div><div class="sgtr">' + ticks + "</div></div>" +
+      rows +
+      (today ? '<div class="sgn" style="left:calc(64px + (100% - 64px) * ' + ((now - lo) / span).toFixed(4) + ')" aria-hidden="true"></div>' : "") +
+      '</div><div class="sgg sub"><span class="sgb sw"></span>planned <span class="sgb sw mv"></span>moved <span class="sgb sw run"></span>running now <span class="sgb sw dn"></span>done' +
+      (today ? ' <span class="sgnk"></span>now' : "") + "</div></div>"
+    );
+  }
+  var TLD = null;
+  function tlEnd(cancel) {
+    var d = TLD;
+    TLD = null;
+    if (!d) return;
+    document.body.classList.remove("sgdrag");
+    if (cancel || !d.moved) {
+      d.b.style.transform = "";
+      d.b.classList.remove("drag");
+      if (!cancel) tlOpen(d.l, d.ri);
+      return;
+    }
+    tlMove(d.l, d.ri, d.ns);
+  }
+  function tlMove(l, ri, ns) {
+    setShift(curDate(), l, ri, ns);
+    applyAll();
+    render();
+  }
+  function tlOpen(l, ri) {
+    SX[curDate() + "|" + l + "|" + ri] = true;
+    render();
+    var el = document.getElementById("run-" + l + "-" + ri);
+    if (el) {
+      el.classList.add("flash");
+      el.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" });
+    }
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var b = e.target.closest && e.target.closest(".sgtr .sgb");
+    if (!b || e.button > 0) return;
+    var tr = b.parentNode;
+    TLD = { b: b, l: b.dataset.tll, ri: +b.dataset.tlri, x0: e.clientX, s0: +b.dataset.s, ns: +b.dataset.s, ppm: tr.getBoundingClientRect().width / +tr.dataset.span, moved: false };
+    try {
+      b.setPointerCapture(e.pointerId);
+    } catch (x) {}
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!TLD) return;
+    var dx = e.clientX - TLD.x0;
+    if (!TLD.moved && Math.abs(dx) < 5) return;
+    if (!TLD.moved) {
+      TLD.moved = true;
+      TLD.b.classList.add("drag");
+      document.body.classList.add("sgdrag");
+    }
+    e.preventDefault();
+    TLD.ns = Math.round((TLD.s0 + dx / TLD.ppm) / TL_SNAP) * TL_SNAP;
+    TLD.b.style.transform = "translateX(" + ((TLD.ns - TLD.s0) * TLD.ppm).toFixed(1) + "px)";
+    var tt = TLD.b.querySelector(".sgt");
+    if (tt) tt.textContent = clock(TLD.ns);
+  });
+  document.addEventListener("pointerup", function () {
+    tlEnd(false);
+  });
+  document.addEventListener("pointercancel", function () {
+    tlEnd(true);
+  });
+  document.addEventListener("keydown", function (e) {
+    var b = e.target.closest && e.target.closest(".sgtr .sgb");
+    if (!b) return;
+    var l = b.dataset.tll,
+      ri = +b.dataset.tlri;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      tlOpen(l, ri);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      tlMove(l, ri, +b.dataset.s + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 15 : TL_SNAP));
+    }
+  });
   // Schedule page: one line's column (its runs, counts, Done ticks, hour detail) and its chip in the jump bar
   function schedLine(l, date, t, now, idx, out) {
       var all = allRunsOf(l, date);
@@ -10996,7 +11128,7 @@
           dx = t.clientX - x0,
           dy = t.clientY - y0;
         if (Math.abs(dx) < 80 || Math.abs(dy) > 45 || Date.now() - t0 > 600 || !tg || !tg.closest || !tg.closest("#main")) return;
-        if (tg.closest("input,select,textarea,.tw,.tlt,table,.gantt,.cols,.jump,.seg,.tabs,svg,.modal")) return; // anything that scrolls sideways keeps its own swipe
+        if (tg.closest("input,select,textarea,.tw,.tlt,.sgw,table,.gantt,.cols,.jump,.seg,.tabs,svg,.modal")) return; // anything that scrolls sideways keeps its own swipe
         var dir = dx < 0 ? 1 : -1,
           hn = tg.closest(".entry,.tlr") && document.querySelector('[data-hnav="' + dir + '"]');
         if (hn) {
@@ -11141,7 +11273,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261209-092702",
+  var BUILD = "20261209-105300",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11152,7 +11284,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261209-092702") {
+      if (m && m[1] !== BUILD && m[1] !== "20261209-105300") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
