@@ -386,7 +386,17 @@
     }
     return -1;
   }
-  function parseSchedule(rows) {
+  // the week in a file name like "SCHEDULE FOR WEEK 12.14.26-12.18.26" (one day of slack each side), or null
+  function weekOfName(name) {
+    var m = /(\d\d)\.(\d\d)\.(\d\d)\s*-\s*(\d\d)\.(\d\d)\.(\d\d)/.exec(String(name || ""));
+    if (!m) return null;
+    var y2 = 2000 + +m[6],
+      y1 = +m[1] > +m[4] ? y2 - 1 : y2,
+      a = y1 + "-" + m[1] + "-" + m[2],
+      b = y2 + "-" + m[4] + "-" + m[5];
+    return [addDays(a, -1), addDays(b, 1)];
+  }
+  function parseSchedule(rows, week) {
     var keys = Object.keys(rows)
       .map(Number)
       .sort(function (a, b) {
@@ -394,7 +404,9 @@
       });
     var cols = { item: -1, prod: -1, start: -1, need: -1, std: -1, hrs: -1, lbs: -1 };
     keys.forEach(function (r) {
-      var d = rows[r];
+      hdrCols(rows[r], cols);
+    });
+    function hdrCols(d, cols) {
       var i = colOf(d, "ITEM CODE"),
         p = colOf(d, "PRODUCT"),
         s = colOf(d, "CASES NEEDED"),
@@ -411,14 +423,15 @@
       if (sd >= 0) cols.std = sd;
       if (th >= 0) cols.hrs = th;
       if (e > 0 && typeof d[e - 1] === "string" && d[e - 1].trim().toUpperCase() === "TIME START") cols.start = e - 1;
-    });
+    }
     if (cols.prod < 0 || cols.start < 0 || cols.need < 0)
       throw new Error("Could not find the PRODUCT / CASES NEEDED / TIME START / TIME END headers.");
     var heads = keys.filter(function (r) {
         return colOf(rows[r], "LINE:") >= 0;
       }),
       out = {},
-      warn = [];
+      warn = [],
+      blocks = [];
     heads.forEach(function (r, bi) {
       var end = bi + 1 < heads.length ? heads[bi + 1] - 1 : keys[keys.length - 1];
       var lc = colOf(rows[r], "LINE:"),
@@ -429,20 +442,36 @@
       var dv = dc >= 0 ? rows[r][dc + 1] : null;
       if (!isNum(dv) || ALL.indexOf(line) < 0) return;
       var key = line + "|" + serialToISO(dv);
+      blocks.push({ r: r, key: key, day: serialToISO(dv), line: line });
       out[key] = out[key] || [];
+      // each block has its own header row, and the scheduler's blocks are not all laid out the same
+      // (TIME START sits one column further right in some), so read the columns from this block's header
+      var bc = Object.assign({}, cols),
+        hr = -1;
+      for (var q = r; q <= Math.min(end, r + 4) && hr < 0; q++)
+        if (rows[q] && colOf(rows[q], "PRODUCT") >= 0) {
+          hr = q;
+          ["prod", "need", "start", "std", "hrs"].forEach(function (f) {
+            bc[f] = -1;
+          });
+          hdrCols(rows[q], bc);
+          ["prod", "need", "start", "std", "hrs", "item", "lbs"].forEach(function (f) {
+            if (bc[f] < 0) bc[f] = cols[f];
+          });
+        }
       for (var rr = r + 1; rr <= end; rr++) {
         var d = rows[rr];
-        if (!d) continue;
-        var p = d[cols.prod];
+        if (!d || rr === hr) continue;
+        var p = d[bc.prod];
         if (typeof p !== "string" || !p.trim()) continue;
-        var s = d[cols.start],
-          e = d[cols.start + 1];
+        var s = d[bc.start],
+          e = d[bc.start + 1];
         if (isNum(s) && isNum(e) && s >= 0 && s < 0.25 && e < 1.25) {
           s += 1;
           e += 1;
         } // before 6am belongs to the end of this plan day (after midnight), e.g. a 1:00 AM 2nd-shift run
         if (!isNum(s) || !isNum(e) || e <= s || s >= 2) {
-          if (isNum(d[cols.need]) && d[cols.need] > 0)
+          if (isNum(d[bc.need]) && d[bc.need] > 0)
             warn.push(
               line +
                 " " +
@@ -450,7 +479,7 @@
                 ": " +
                 p.trim() +
                 " (" +
-                fmt(d[cols.need]) +
+                fmt(d[bc.need]) +
                 " cases) - " +
                 (!isNum(s) || !isNum(e)
                   ? "no start/end time"
@@ -461,24 +490,59 @@
             );
           continue;
         }
-        var std = cols.std >= 0 && isNum(d[cols.std]) ? d[cols.std] : 0,
-          hrs = cols.hrs >= 0 && isNum(d[cols.hrs]) ? d[cols.hrs] : 0;
-        var need = std * hrs > 0 ? std * hrs : isNum(d[cols.need]) ? d[cols.need] : 0;
-        var it = cols.item >= 0 ? d[cols.item] : "";
+        var std = bc.std >= 0 && isNum(d[bc.std]) ? d[bc.std] : 0,
+          hrs = bc.hrs >= 0 && isNum(d[bc.hrs]) ? d[bc.hrs] : 0;
+        var need = std * hrs > 0 ? std * hrs : isNum(d[bc.need]) ? d[bc.need] : 0;
+        var it = bc.item >= 0 ? d[bc.item] : "";
         it = isNum(it) ? String(Math.floor(it)) : String(it || "");
         var run = { item: it, name: p.trim(), s: s * 1440, e: e * 1440, need: need, std: std, hrs: hrs };
-        if (cols.lbs >= 0 && isNum(d[cols.lbs]) && d[cols.lbs] > 0) run.lbs = d[cols.lbs];
+        if (bc.lbs >= 0 && isNum(d[bc.lbs]) && d[bc.lbs] > 0) run.lbs = d[bc.lbs];
         out[key].push(run);
       }
     });
+    // Blocks dated outside this workbook's week are old copies left in the sheet: skip them (they would overwrite
+    // that old day). The week comes from the file name, else from the Monday most of the blocks fall in.
+    if (!week && blocks.length) {
+      var mc = {},
+        best = null;
+      blocks.forEach(function (b) {
+        var mo = mondayOf(b.day);
+        mc[mo] = (mc[mo] || 0) + 1;
+        if (!best || mc[mo] > mc[best]) best = mo;
+      });
+      week = [addDays(best, -1), addDays(best, 7)];
+    }
+    var stale = {},
+      empty = [];
+    blocks.forEach(function (b) {
+      if (week && (b.day < week[0] || b.day > week[1])) stale[b.key] = (stale[b.key] || 0) + 1;
+    });
+    Object.keys(out).forEach(function (k) {
+      var p = k.split("|");
+      if (stale[k]) delete out[k];
+      else if (!out[k].length) {
+        delete out[k]; // a block with no products is left out, so it cannot blank a line that day
+        empty.push(p[0] + " " + dayname(p[1]) + " " + pretty(p[1]).slice(0, 5));
+      }
+    });
+    var ns = Object.keys(stale).reduce(function (a, k) {
+      return a + stale[k];
+    }, 0);
+    warn = warn.filter(function (w) {
+      var m = /^(\S+) (\d{4}-\d\d-\d\d):/.exec(w);
+      return !(m && stale[m[1] + "|" + m[2]]);
+    });
+    if (empty.length) warn.unshift("No products listed (left as it was): " + empty.join(", "));
+    if (ns) warn.push(ns + " block" + (ns === 1 ? "" : "s") + " dated outside this week (" + pretty(addDays(week[0], 1)).slice(0, 5) + " to " + pretty(addDays(week[1], -1)).slice(0, 5) + ") skipped: old copies in the sheet");
     Object.defineProperty(out, "warn", { value: warn, enumerable: false });
     return out;
   }
 
   // ---------- state helpers
   function allRunsOf(line, date) {
-    return ((S.plans[date] || {})[line] || (REMOTE[date] || {})[line] || []).slice();
-  } // a schedule loaded in the app (shared to every device) wins over the saved files
+    var p = (S.plans[date] || {})[line];
+    return (p && p.length ? p : (REMOTE[date] || {})[line] || []).slice();
+  } // a schedule loaded in the app (shared to every device) wins over the saved files; an empty one never blanks a line
   // runs with planned start/end times (older schedules have none: daily totals only)
   function runsSorted(line, date) {
     var r = allRunsOf(line, date).filter(function (x) {
@@ -10016,7 +10080,7 @@
     fr.onload = async function () {
       try {
         await needXlsx();
-        var parsed = parseSchedule(readRows(new Uint8Array(fr.result))),
+        var parsed = parseSchedule(readRows(new Uint8Array(fr.result)), weekOfName(f.name)),
           n = 0;
         Object.keys(parsed).forEach(function (k) {
           var p = k.split("|");
@@ -11273,7 +11337,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261209-105300",
+  var BUILD = "20261215-134859",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11284,7 +11348,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261209-105300") {
+      if (m && m[1] !== BUILD && m[1] !== "20261215-134859") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
