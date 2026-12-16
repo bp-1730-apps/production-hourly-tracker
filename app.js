@@ -1,5 +1,5 @@
 /*
- * Hourly Tracker (Novus Plant 1730) - app.js, shared by index.html, lite.html and the practice pages.
+ * Hourly Tracker (Novus Plant 1730) - app.js, shared by full.html, lite.html, lines.html and the practice pages.
  *
  * CONTENTS (search for "// ----------" to jump between sections)
  *    1. helpers
@@ -137,7 +137,7 @@
   var AUTO = {},
     STATS = {},
     MISSING = {},
-    tab = window.LITE ? "Today" : "Board",
+    tab = window.CREW ? "Lines" : window.LITE ? "Today" : "Board",
     view = "auto",
     l2lAt = null,
     l2lErr = "",
@@ -1643,7 +1643,7 @@
     return h;
   }
   function syncPush(kind, k, val) {
-    if (window.TRAIN) return;
+    if (window.TRAIN || window.CREW) return; // the crew page only reads
     if (!SYNC.on) return;
     SYNC.pend[kind + "|" + k] = val;
     clearTimeout(SYNC.timer);
@@ -7718,6 +7718,432 @@
       return (b.n.at || 0) - (a.n.at || 0);
     });
   }
+  // ---------- Plan (Lite): the manager sets each line's start time, crew size and shifts for a day.
+  // Changes are a draft until "Save plan" (they reach every device), with the cost recalculated live and Undo after saving.
+  var PLN = { d: null, dr: {} };
+  function plDraft(d) {
+    if (PLN.d !== d) PLN = { d: d, dr: {} };
+    return PLN.dr;
+  }
+  function plOffFor(l, d, st) {
+    var rs = runsSorted(l, d),
+      dl = st - rs[0].s;
+    var t = rs.map(function (r) {
+      return [r.oi, Math.round(r.s + dl)];
+    });
+    var base = allRunsOf(l, d)
+      .filter(function (x) {
+        return x.s != null;
+      })
+      .sort(function (a, b) {
+        return a.s - b.s;
+      });
+    var asPlan = t.every(function (q, n) {
+      return q[0] === n && base[n] && Math.round(base[n].s) === q[1];
+    });
+    return asPlan ? null : { v: 2, t: t };
+  }
+  function plLabFor(d, l, dr, base) {
+    var a = Object.assign({}, (S.lab || {})[d + "|" + l] || {});
+    if (dr.crew != null) {
+      if (dr.crew === base) delete a.crew;
+      else a.crew = dr.crew;
+    }
+    if (dr.crews != null) {
+      if (dr.crews) a.crews = dr.crews;
+      else delete a.crews;
+    }
+    return Object.keys(a).length ? a : null;
+  }
+  // run fn with this line's draft applied, then put everything back
+  function plWith(d, l, dr, fn) {
+    var k = d + "|" + l,
+      hadO = k in S.off,
+      o0 = S.off[k];
+    S.lab = S.lab || {};
+    var hadJ = k in S.lab,
+      j0 = S.lab[k];
+    try {
+      if (dr && dr.st != null) {
+        var no = plOffFor(l, d, dr.st);
+        if (no) S.off[k] = no;
+        else delete S.off[k];
+      }
+      if (dr && (dr.crew != null || dr.crews != null)) {
+        var nj = plLabFor(d, l, dr, plBaseCrew(d, l));
+        if (nj) S.lab[k] = nj;
+        else delete S.lab[k];
+      }
+      DV++;
+      return fn();
+    } finally {
+      if (hadO) S.off[k] = o0;
+      else delete S.off[k];
+      if (hadJ) S.lab[k] = j0;
+      else delete S.lab[k];
+      DV++;
+    }
+  }
+  // the crew the app would use with no manager change (product headcount, else the line standard)
+  function plBaseCrew(d, l) {
+    var k = d + "|" + l;
+    S.lab = S.lab || {};
+    var j0 = S.lab[k];
+    if (!j0 || !j0.crew) {
+      var x0 = laborDay(d, l);
+      return x0 ? x0.crew : 0;
+    }
+    var a = Object.assign({}, j0);
+    delete a.crew;
+    S.lab[k] = a;
+    try {
+      var x = laborDay(d, l);
+      return x ? x.crew : 0;
+    } finally {
+      S.lab[k] = j0;
+    }
+  }
+  function plSaved(d, l) {
+    var rs = runsSorted(l, d),
+      x = laborDay(d, l),
+      adj = ((S.lab || {})[d + "|" + l]) || {};
+    return { st: rs.length ? rs[0].s : null, ps: rs.length ? rs[0].ps : null, crew: x ? x.crew : 0, crews: adj.crews || 0, autoCrews: x ? x.crews : 1 };
+  }
+  function plSet(d, l, f, v) {
+    var dr = plDraft(d),
+      cur = plSaved(d, l),
+      o = Object.assign({}, dr[l] || {});
+    o[f] = v;
+    if (o[f] === cur[f]) delete o[f];
+    if (Object.keys(o).length) dr[l] = o;
+    else delete dr[l];
+    render();
+  }
+  function plCount(d) {
+    var dr = plDraft(d),
+      n = 0;
+    Object.keys(dr).forEach(function (l) {
+      n += Object.keys(dr[l]).length;
+    });
+    return n;
+  }
+  // Batching: a crew that is not on a line. Saved per day as S.lab["date|BATCH"] = { crew, st, en } (minutes).
+  // Default hours: from the first line start to the last line end that day.
+  function batchSaved(d) {
+    var a = (S.lab || {})[d + "|BATCH"] || {},
+      lo = Infinity,
+      hi = -Infinity;
+    TRACKED.forEach(function (l) {
+      runsSorted(l, d).forEach(function (r) {
+        lo = Math.min(lo, r.s);
+        hi = Math.max(hi, pend(r));
+      });
+    });
+    if (!isFinite(lo)) {
+      lo = DAY0;
+      hi = DAY0 + 480;
+    }
+    return { crew: a.crew > 0 ? +a.crew : 0, st: a.st != null ? +a.st : Math.round(lo), en: a.en != null ? +a.en : Math.round(hi), set: a.st != null || a.en != null };
+  }
+  function batchCost(b) {
+    var L = labSet(),
+      span = Math.max(0, (b.en - b.st) / 60),
+      paid = Math.max(0, span - (span >= 6 ? L.lunch : 0)),
+      reg = Math.min(L.ot, paid),
+      ot = Math.max(0, paid - L.ot);
+    return { paid: paid, ot: ot * b.crew, cost: b.crew * (reg * L.rate + ot * L.rate * L.otm) };
+  }
+  function batchSet(d, f, v) {
+    var dr = plDraft(d),
+      cur = batchSaved(d),
+      o = Object.assign({}, dr.BATCH || {});
+    o[f] = v;
+    if (o[f] === cur[f]) delete o[f];
+    if (Object.keys(o).length) dr.BATCH = o;
+    else delete dr.BATCH;
+    render();
+  }
+  function buildPlan(date) {
+    if (!date) return '<div class="card note-card">No schedule loaded yet.</div>';
+    var dr = plDraft(date),
+      ds = allDates(),
+      di = ds.indexOf(date),
+      L = TRACKED.filter(function (l) {
+        return runsSorted(l, date).length;
+      }),
+      T = { ppl: 0, cost: 0, lbs: 0, ot: 0, ph: 0, cases: 0 },
+      cards = "";
+    L.forEach(function (l) {
+      var cur = plSaved(date, l),
+        d0 = dr[l] || {},
+        base = plBaseCrew(date, l),
+        res = plWith(date, l, d0, function () {
+          var rs = runsSorted(l, date);
+          return { rs: rs, x: laborDay(date, l) };
+        }),
+        x = res.x,
+        rs = res.rs,
+        st = rs[0].s,
+        en = Math.max.apply(null, rs.map(pend)),
+        cases = rs.reduce(function (a, r) {
+          return a + (r.need || 0);
+        }, 0),
+        chg = Object.keys(d0).length;
+      if (x) {
+        T.ppl += x.crew * x.crews;
+        T.cost += x.cost || 0;
+        T.lbs += x.lbs || 0;
+        T.ot += x.ot || 0;
+        T.ph += x.paid * x.crew;
+      }
+      T.cases += cases;
+      var stMoved = cur.ps != null && Math.round(st) !== Math.round(cur.ps),
+        shAuto = x && !(d0.crews != null ? d0.crews : cur.crews),
+        shv = d0.crews != null ? d0.crews : cur.crews;
+      cards +=
+        '<section class="card mpc' + (chg ? " mpchg" : "") + '" aria-label="' + l + ' plan">' +
+        '<div class="mph"><b>' + l + '</b><span class="sub">' + fmt(rnd(cases)) + " cases &middot; done about " + clock(en) + "</span></div>" +
+        '<div class="mpr2">' +
+        // start time
+        '<div class="mpf"><span class="mpl" id="mpls-' + l + '">STARTS</span>' +
+        '<input type="time" step="300" class="mpv mpt" data-mpst="' + l + '" data-k="mp|st|' + l + '" value="' + hhmm(st) + '" aria-labelledby="mpls-' + l + '">' +
+        '<div class="mpctl"><button class="mpb" data-mps="' + l + '|-15" aria-label="' + l + ' start 15 minutes earlier">&minus;15 min</button>' +
+        '<button class="mpb" data-mps="' + l + '|15" aria-label="' + l + ' start 15 minutes later">+15 min</button></div>' +
+        '<span class="mpn">' + (d0.st != null ? '<b class="mpwas">was ' + clock(cur.st) + "</b>" : "&nbsp;") + "</span></div>" +
+        // people
+        '<div class="mpf"><span class="mpl" id="mplc-' + l + '">PEOPLE</span>' +
+        '<div class="mpctl"><button class="mpb mpbig" data-mpc="' + l + '|-1" aria-label="' + l + ' one fewer person">&minus;</button>' +
+        '<input type="text" inputmode="numeric" pattern="[0-9]*" class="mpv mpcn" data-mpcn="' + l + '" data-k="mp|cn|' + l + '" value="' + (x ? x.crew : 0) + '" aria-labelledby="mplc-' + l + '">' +
+        '<button class="mpb mpbig" data-mpc="' + l + '|1" aria-label="' + l + ' one more person">+</button></div>' +
+        '<span class="mpn">' + (d0.crew != null ? '<b class="mpwas">was ' + cur.crew + "</b>" : "usual " + base) + (x && x.crews > 1 ? " &middot; 2 shifts" : "") + "</span></div>" +
+        "</div></section>";
+    });
+    var bs = batchSaved(date),
+      bd = dr.BATCH || {},
+      bv = { crew: bd.crew != null ? bd.crew : bs.crew, st: bd.st != null ? bd.st : bs.st, en: bd.en != null ? bd.en : bs.en },
+      bc = batchCost(bv);
+    T.ppl += bv.crew;
+    T.cost += bc.cost;
+    cards +=
+      '<section class="card mpc mpbat' + (Object.keys(bd).length ? " mpchg" : "") + '" aria-label="Batching plan">' +
+      '<div class="mph"><b>Batching</b><span class="sub">' + (bv.crew ? bc.paid.toFixed(1) + " paid h each" : "add the batching crew") + "</span></div>" +
+      '<div class="mpr2">' +
+      '<div class="mpf"><span class="mpl" id="mbls">STARTS</span>' +
+      '<input type="time" step="300" class="mpv mpt" data-mbst="1" data-k="mb|st" value="' + hhmm(bv.st) + '" aria-labelledby="mbls">' +
+      '<div class="mpctl"><button class="mpb" data-mbs="st|-15" aria-label="Batching start 15 minutes earlier">&minus;15 min</button><button class="mpb" data-mbs="st|15" aria-label="Batching start 15 minutes later">+15 min</button></div>' +
+      '<span class="mpn">' + (bd.st != null ? '<b class="mpwas">was ' + clock(bs.st) + "</b>" : "&nbsp;") + "</span></div>" +
+      '<div class="mpf"><span class="mpl" id="mble">ENDS</span>' +
+      '<input type="time" step="300" class="mpv mpt" data-mben="1" data-k="mb|en" value="' + hhmm(bv.en) + '" aria-labelledby="mble">' +
+      '<div class="mpctl"><button class="mpb" data-mbs="en|-15" aria-label="Batching end 15 minutes earlier">&minus;15 min</button><button class="mpb" data-mbs="en|15" aria-label="Batching end 15 minutes later">+15 min</button></div>' +
+      '<span class="mpn">' + (bd.en != null ? '<b class="mpwas">was ' + clock(bs.en) + "</b>" : "&nbsp;") + "</span></div>" +
+      '<div class="mpf"><span class="mpl" id="mblc">PEOPLE</span>' +
+      '<div class="mpctl"><button class="mpb mpbig" data-mbc="-1" aria-label="Batching one fewer person">&minus;</button>' +
+      '<input type="text" inputmode="numeric" pattern="[0-9]*" class="mpv mpcn" data-mbcn="1" data-k="mb|cn" value="' + bv.crew + '" aria-labelledby="mblc">' +
+      '<button class="mpb mpbig" data-mbc="1" aria-label="Batching one more person">+</button></div>' +
+      '<span class="mpn">' + (bd.crew != null ? '<b class="mpwas">was ' + bs.crew + "</b>" : "&nbsp;") + "</span></div>" +
+      "</div></section>";
+    var n = plCount(date);
+    var h =
+      '<div class="mpday">' +
+      (di > 0 ? '<button class="btn" data-mpday="-1">&lsaquo; ' + dayname(ds[di - 1]) + "</button>" : "<span></span>") +
+      "<h2>Plan for " + dayname(date) + " " + pretty(date).slice(0, 5) + "</h2>" +
+      (di >= 0 && di < ds.length - 1 ? '<button class="btn" data-mpday="1">' + dayname(ds[di + 1]) + " &rsaquo;</button>" : "<span></span>") +
+      "</div>" +
+      '<div class="mphint">Change a start time or the number of people, then tap <b>Save changes</b>.</div>';
+    if (!L.length) return h + '<div class="card note-card">Nothing scheduled on ' + pretty(date) + ".</div>";
+    h += '<div class="mpw">' + cards + "</div>";
+    h +=
+      '<div class="mpbar' + (n ? " on" : "") + '" role="region" aria-label="Day totals">' +
+      '<div class="mptot"><span>Total: <b>' + fmt(T.ppl) + "</b> people</span><span>Labor: <b>$" + fmt(Math.round(T.cost)) + "</b></span></div>" +
+      (n
+        ? '<div class="mpact"><button class="btn mpbtn" data-mpdiscard="1">Cancel</button><button class="btn pri mpbtn" data-mpsave="1">Save changes (' + n + ")</button></div>"
+        : '<div class="mpcnt0">No changes</div>') +
+      "</div>";
+    return h;
+  }
+  function plSave(d) {
+    var dr = plDraft(d),
+      before = {};
+    S.lab = S.lab || {};
+    Object.keys(dr).forEach(function (l) {
+      var k = d + "|" + l,
+        o = dr[l];
+      before[k] = { o: k in S.off ? S.off[k] : undefined, j: k in S.lab ? S.lab[k] : undefined };
+      if (l === "BATCH") {
+        var bsv = batchSaved(d),
+          nb = Object.assign({}, S.lab[k] || {});
+        ["crew", "st", "en"].forEach(function (f) {
+          if (o[f] != null) nb[f] = o[f];
+        });
+        if (nb.st == null) nb.st = bsv.st; // keep the hours that were on screen once anything is saved
+        if (nb.en == null) nb.en = bsv.en;
+        if (!(nb.crew > 0)) nb = null;
+        if (nb) S.lab[k] = nb;
+        else delete S.lab[k];
+        syncPush("j", k, nb);
+        return;
+      }
+      if (o.st != null) {
+        var no = plOffFor(l, d, o.st);
+        if (no) S.off[k] = no;
+        else delete S.off[k];
+        syncPush("o", k, no);
+      }
+      if (o.crew != null || o.crews != null) {
+        var nj = plLabFor(d, l, o, plBaseCrew(d, l));
+        if (nj) S.lab[k] = nj;
+        else delete S.lab[k];
+        syncPush("j", k, nj);
+      }
+    });
+    var n = plCount(d);
+    PLN.dr = {};
+    save();
+    applyAll();
+    render();
+    toast("Saved. Everyone sees the new plan.", function () {
+      Object.keys(before).forEach(function (k) {
+        var b = before[k];
+        if (!/\|BATCH$/.test(k)) {
+          if (b.o === undefined) delete S.off[k];
+          else S.off[k] = b.o;
+          syncPush("o", k, b.o === undefined ? null : b.o);
+        }
+        if (b.j === undefined) delete S.lab[k];
+        else S.lab[k] = b.j;
+        syncPush("j", k, b.j === undefined ? null : b.j);
+      });
+      save();
+      applyAll();
+      render();
+    });
+  }
+  onClick(function (e) {
+    var t = e.target.closest && e.target.closest("[data-mps],[data-mpc],[data-mpsh],[data-mpsave],[data-mpdiscard],[data-mpday],[data-mbs],[data-mbc]");
+    if (!t) return;
+    var d = curDate(),
+      p;
+    if (t.dataset.mps) {
+      p = t.dataset.mps.split("|");
+      var dr = plDraft(d)[p[0]] || {},
+        st0 = dr.st != null ? dr.st : plSaved(d, p[0]).st;
+      plSet(d, p[0], "st", Math.round((st0 + +p[1]) / 5) * 5);
+    } else if (t.dataset.mpc) {
+      p = t.dataset.mpc.split("|");
+      var dc = plDraft(d)[p[0]] || {},
+        c0 = dc.crew != null ? dc.crew : plSaved(d, p[0]).crew;
+      plSet(d, p[0], "crew", Math.max(1, Math.min(60, c0 + +p[1])));
+    } else if (t.dataset.mbs) {
+      p = t.dataset.mbs.split("|");
+      var bdr = plDraft(d).BATCH || {},
+        bv0 = bdr[p[0]] != null ? bdr[p[0]] : batchSaved(d)[p[0]];
+      batchSet(d, p[0], Math.round((bv0 + +p[1]) / 5) * 5);
+    } else if (t.dataset.mbc) {
+      var bdc = plDraft(d).BATCH || {},
+        bc0 = bdc.crew != null ? bdc.crew : batchSaved(d).crew;
+      batchSet(d, "crew", Math.max(0, Math.min(60, bc0 + +t.dataset.mbc)));
+    } else if (t.dataset.mpsh) {
+      p = t.dataset.mpsh.split("|");
+      plSet(d, p[0], "crews", +p[1]);
+    } else if (t.dataset.mpsave) plSave(d);
+    else if (t.dataset.mpdiscard) {
+      PLN.dr = {};
+      render();
+    } else if (t.dataset.mpday) {
+      var ds = allDates(),
+        i = ds.indexOf(d) + +t.dataset.mpday;
+      if (ds[i]) {
+        $("date").value = ds[i];
+        render();
+      }
+    }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t.dataset) return;
+    if (t.dataset.mpst) {
+      var m = shiftMin(t.value);
+      if (m != null) plSet(curDate(), t.dataset.mpst, "st", m);
+    } else if (t.dataset.mbst || t.dataset.mben) {
+      var bm = shiftMin(t.value);
+      if (bm != null) batchSet(curDate(), t.dataset.mbst ? "st" : "en", bm);
+    } else if (t.dataset.mbcn) {
+      var bn = parseInt(t.value, 10);
+      if (bn >= 0 && bn <= 60) batchSet(curDate(), "crew", bn);
+      else render();
+    } else if (t.dataset.mpcn) {
+      var v = parseInt(t.value, 10);
+      if (v >= 1 && v <= 60) plSet(curDate(), t.dataset.mpcn, "crew", v);
+      else render();
+    }
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (PLN.d && plCount(PLN.d)) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+  // ---------- Crew page (lines.html): read-only, which lines run each day this week and when
+  var CW = { off: 0 };
+  function buildCrewWeek() {
+    var td = opDay(),
+      mon = addDays(mondayOf(td), 7 * CW.off),
+      days = [],
+      h = "";
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(mon, i),
+        any = TRACKED.some(function (l) {
+          return runsSorted(l, d).length;
+        });
+      if (i < 5 || any) days.push(d);
+    }
+    h +=
+      '<div class="cwhead"><button class="btn cwnav" data-cwk="-1">&lsaquo; Last week</button><div><h2>Lines running</h2><div class="cwsub">Week of ' +
+      pretty(mon).slice(0, 5) + " &middot; updated " + clock(nowRel(td)) + "</div></div>" +
+      '<button class="btn cwnav" data-cwk="1">Next week &rsaquo;</button></div>' +
+      (CW.off ? '<div class="cwback"><button class="btn sm" data-cwk="0">Back to this week</button></div>' : "");
+    h += '<div class="cwgrid">';
+    days.forEach(function (d) {
+      var rows = TRACKED.map(function (l) {
+          var rs = runsSorted(l, d);
+          if (!rs.length) return { l: l, on: false };
+          return { l: l, on: true, s: rs[0].s, e: Math.max.apply(null, rs.map(pend)) };
+        }),
+        on = rows.filter(function (r) {
+          return r.on;
+        }).sort(function (a, b) {
+          return a.s - b.s;
+        }),
+        off = rows.filter(function (r) {
+          return !r.on;
+        }),
+        isT = d === td;
+      h +=
+        '<section class="card cwday' + (isT ? " cwtoday" : "") + (d < td ? " cwpast" : "") + '" aria-label="' + dayname(d) + '">' +
+        '<div class="cwdh"><b>' + ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(d + "T12:00:00").getDay()] + "</b><span>" + pretty(d).slice(0, 5) + (isT ? ' <i class="cwt">TODAY</i>' : "") + "</span></div>" +
+        (on.length
+          ? on
+              .map(function (r) {
+                return '<div class="cwl on"><b>' + r.l + '</b><span>' + clock(r.s) + " &ndash; " + clock(r.e) + "</span></div>";
+              })
+              .join("")
+          : '<div class="cwnone">No lines running</div>') +
+        (on.length && off.length
+          ? '<div class="cwoff">Not running: ' + off.map(function (r) {
+              return r.l;
+            }).join(", ") + "</div>"
+          : "") +
+        "</section>";
+    });
+    return h + "</div>";
+  }
+  onClick(function (e) {
+    var t = e.target.closest && e.target.closest("[data-cwk]");
+    if (!t) return;
+    var v = +t.dataset.cwk;
+    CW.off = v === 0 ? 0 : CW.off + v;
+    render();
+  });
   function buildMgrToday(date) {
     if (!date) return '<div class="card note-card">No schedule loaded yet.</div>';
     var L = TRACKED.map(function (l) {
@@ -8202,10 +8628,13 @@
     var date = curDate(),
       t = thr(),
       th = "";
-    (LITE
+    (window.CREW
+      ? []
+      : LITE
       ? [
           ["Today", ""],
           ["Week", ""],
+          ["Plan", ""],
           ["Huddle", ""],
           ["Actions", ""]
         ]
@@ -8247,6 +8676,8 @@
     else if (tab === "Line speeds") h = buildSpeeds();
     else if (tab === "Labor") h = buildLabor();
     else if (tab === "Actions") h = buildActions();
+    else if (tab === "Plan") h = buildPlan(date);
+    else if (tab === "Lines") h = buildCrewWeek();
     else if (tab === "Huddle") h = buildHuddle(date);
     else if (!date)
       h =
@@ -11146,7 +11577,7 @@
       return;
     }
     var map = LITE
-      ? { t: "Today", w: "Week", s: "Today" }
+      ? { t: "Today", w: "Week", s: "Today", p: "Plan" }
       : { b: "Board", t: "Trends", f: "Full schedule", d: "Demand", s: "Schedule", l: "Line speeds", c: "Labor" };
     if (map[k.toLowerCase()]) {
       go(map[k.toLowerCase()]);
@@ -11199,7 +11630,7 @@
           hn.click();
           return;
         }
-        var order = LITE ? ["Today", "Week"] : ["Board", "Schedule", "Line speeds", "Labor", "Trends", "Full schedule", "Demand"],
+        var order = LITE ? ["Today", "Week", "Plan"] : ["Board", "Schedule", "Line speeds", "Labor", "Trends", "Full schedule", "Demand"],
           i = order.indexOf(tab) + dir;
         if (i >= 0 && i < order.length) {
           tab = order[i];
@@ -11310,7 +11741,7 @@
     try {
       localStorage.setItem("ht_view", LITE ? "full" : "lite");
     } catch (x) {}
-    location.href = (LITE ? "index.html" : "lite.html") + (curDate() ? "?d=" + curDate() : "");
+    location.href = (LITE ? "full.html" : "lite.html") + (curDate() ? "?d=" + curDate() : "");
   });
   var lastWake = 0;
   function wake() {
@@ -11337,7 +11768,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261215-134859",
+  var BUILD = "20261216-073619",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11348,7 +11779,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261215-134859") {
+      if (m && m[1] !== BUILD && m[1] !== "20261216-073619") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
