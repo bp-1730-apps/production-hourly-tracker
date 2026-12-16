@@ -105,6 +105,8 @@
     cm: {},
     off: {},
     rnote: {},
+    spd: {},
+    dis: {},
     rates: null,
     labs: {},
     hc: { std: {}, prod: {} },
@@ -735,6 +737,7 @@
       remap(S.acts, "a", 3);
       remap(S.dones, "d", 2);
       remap(S.mrun || (S.mrun = {}), "m", 2);
+      remap(S.spd || (S.spd = {}), "v", 2);
       var rn = S.running[k];
       if (rn) {
         var nr = {};
@@ -1643,7 +1646,7 @@
     return h;
   }
   function syncPush(kind, k, val) {
-    if (window.TRAIN || window.CREW) return; // the crew page only reads
+    if (window.TRAIN || window.CREW || window.ROLE === "hub") return; // the crew page and the hub only read
     if (!SYNC.on) return;
     SYNC.pend[kind + "|" + k] = val;
     clearTimeout(SYNC.timer);
@@ -1733,6 +1736,26 @@
       }
       if (JSON.stringify(S.su[key]) === JSON.stringify(val)) return false;
       S.su[key] = val;
+      return true;
+    } else if (kind === "b") {
+      S.dis = S.dis || {};
+      if (val == null) {
+        if (!(key in S.dis)) return false;
+        delete S.dis[key];
+        return true;
+      }
+      if (S.dis[key] === val) return false;
+      S.dis[key] = val;
+      return true;
+    } else if (kind === "v") {
+      S.spd = S.spd || {};
+      if (val == null) {
+        if (!(key in S.spd)) return false;
+        delete S.spd[key];
+        return true;
+      }
+      if (S.spd[key] === val) return false;
+      S.spd[key] = val;
       return true;
     } else if (kind === "w") {
       S.rnote = S.rnote || {};
@@ -4150,6 +4173,14 @@
               : hasL
                 ? '<div class="src auto">from L2L &middot; ' + Math.round(pc) + "% of run &middot; type to override</div>"
                 : '<div class="src">no count yet</div>') +
+          (function () {
+            var sk = mrKey(date, l, ri),
+              sv = (S.spd || {})[sk],
+              rt = rateOf(l, r.item);
+            return (
+              '<label class="spdin">Speed ran <input inputmode="decimal" data-spdin="' + sk + '" data-k="sp|' + sk + '" value="' + (sv != null ? sv : "") + '" placeholder="' + (rt && rt.rate ? fmt(rt.rate) : "") + '" aria-label="' + l + " " + k6(r.item) + ' speed ran, units per minute"> units/min</label>'
+            );
+          })() +
           "</div>" +
           '<div class="sa">' +
           st +
@@ -4436,11 +4467,30 @@
       });
     return o;
   }
+  // speeds the supervisors noted on runs (Schedule > Speed ran), last 13 weeks, per line|product
+  function spNoted() {
+    var o = {},
+      from = addDays(opDay(), -91);
+    Object.keys(S.spd || {}).forEach(function (key) {
+      var p = key.split("|"),
+        d = p[0];
+      if (d < from) return;
+      var r = runsSorted(p[1], d)[+p[2]];
+      if (!r) return;
+      var k = p[1] + "|" + k6(r.item),
+        x = (o[k] = o[k] || { sum: 0, n: 0, last: "" });
+      x.sum += S.spd[key];
+      x.n++;
+      if (d > x.last) x.last = d;
+    });
+    return o;
+  }
   function buildSpeeds() {
     var rs = rateRows(),
       L = SP.line,
       q = SP.q.trim().toLowerCase(),
       H = spHist(),
+      NS = spNoted(),
       src = S.rates && S.rates.rows ? S.rates : RATES;
     var h =
       '<div class="rtop"><div><h2>Line speeds</h2><div class="sub">Target speeds from the run rates file' +
@@ -4569,6 +4619,16 @@
             ? (pc != null ? Math.round(pc) + "% of target &middot; " : "") + x.runs + " run" + (x.runs === 1 ? "" : "s")
             : "no made counts") +
           "</div></div>" +
+          (function () {
+            var ns = NS[key];
+            if (!ns) return '<div class="spn"><small>NOTED BY SUPERVISORS</small><b>&ndash;</b><div class="sub">no speeds noted yet</div></div>';
+            var av = ns.sum / ns.n;
+            return (
+              '<div class="spn"><small>NOTED BY SUPERVISORS</small><b>' + fmt(Math.round(av)) + " units/min</b>" +
+              '<div class="sub">' + (r.rate ? '<span class="' + (av < 0.95 * r.rate ? "short" : "") + '">' + Math.round((100 * av) / r.rate) + "% of target</span> &middot; " : "") +
+              ns.n + " run" + (ns.n === 1 ? "" : "s") + ", last " + pretty(ns.last).slice(0, 5) + "</div></div>"
+            );
+          })() +
           '<div class="spt"><label>SUGGESTED SPEED CHANGE<textarea rows="2" data-rn="' +
           key +
           '|sug" placeholder="e.g. raise to 150 units/min after new filler head">' +
@@ -6028,6 +6088,24 @@
     });
   }
   // ---------- Lite (manager view): Today / Week / Huddle / Actions, with each piece of information shown once
+  // ---------- roles: each page (hub, supervisor, CI, manager, crew, full) shows only the tabs that fit the job
+  var ROLE = window.ROLE || (window.CREW ? "crew" : window.LITE ? "mgr" : "all"),
+    ROLE_TABS = {
+      all: [["Board", ""], ["Schedule", ""], ["Huddle", ""], ["Actions", ""], ["Line speeds", ""], ["Labor", ""], ["Trends", " sep"], ["Full schedule", ""], ["Demand", ""]],
+      mgr: [["Today", ""], ["Week", ""], ["Plan", ""]],
+      sup: [["Board", ""], ["Schedule", ""], ["Huddle", ""]],
+      ci: [["Board", ""], ["Line speeds", ""], ["Actions", ""], ["Trends", " sep"], ["Labor", ""], ["Full schedule", ""], ["Demand", ""]],
+      hub: [],
+      crew: []
+    };
+  function roleTabs() {
+    return ROLE_TABS[ROLE] || ROLE_TABS.all;
+  }
+  function roleHas(t) {
+    return roleTabs().some(function (x) {
+      return x[0] === t;
+    });
+  }
   var LITE = !!window.LITE,
     LT = { wk: "grid", ins: "trends", line: "ALL" };
   function liteLine(v) {
@@ -6515,7 +6593,7 @@
         '"></label><label style="flex:2">NOTE<input id="lNote" placeholder="what happened (optional)" value="' +
         esc(S.notes[nk] || "") +
         '"></label></div>' +
-        '<label class="lmk"><input type="checkbox" id="lAct"' +
+        '<label class="lmk lact"><input type="checkbox" id="lAct"' +
         (cur.c ? "" : "") +
         "> Also create an action to fix this</label>" +
         '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-lsave="' +
@@ -6556,10 +6634,30 @@
   // ----- needs attention
   // cached per data version, day and minute: the Board, the tab badges and the huddle all ask for it in one render
   var ATI = { k: "", v: null };
+  // an item's dismiss key: its line and wording with the numbers taken out, so "3 h behind" and "3 h 10 min behind" match
+  function attnKey(d, x) {
+    return (
+      d +
+      "|" +
+      String(x.txt || "")
+        .replace(/<[^>]+>/g, "")
+        .replace(/[~\d][\d.,:]*\s*(h|min|hours?|cases|am|pm)?\b/gi, "#")
+        .replace(/(#\s*)+/g, "# ")
+        .trim()
+    );
+  }
   function attnItems(d) {
     var ck = DV + "|" + d + "|" + Math.floor(Date.now() / 60000);
     if (ATI.k === ck && ATI.v) return ATI.v;
-    ATI.v = attnItemsCalc(d);
+    var all = attnItemsCalc(d),
+      dis = S.dis || {};
+    all.forEach(function (x) {
+      x.key = attnKey(d, x);
+    });
+    ATI.v = all.filter(function (x) {
+      return !dis[x.key];
+    });
+    ATI.v.hidden = all.length - ATI.v.length; // dismissed for this day
     ATI.k = ck;
     return ATI.v;
   }
@@ -6705,12 +6803,15 @@
     });
   }
   function attnHtml(d, lite) {
-    var it = attnItems(d);
+    var it = attnItems(d),
+      hid = it.hidden
+        ? '<div class="adis">' + it.hidden + " dismissed for this day &middot; <button class=\"lk\" data-attundis=\"" + d + '">Bring back</button></div>'
+        : "";
     if (!it.length)
       return (
         '<div class="attn ok"><b>&#10003; Nothing needs attention' +
         (d === opDay() ? " right now" : " for this day") +
-        ".</b></div>"
+        ".</b>" + hid + "</div>"
       );
     var show = AC.all ? it : it.slice(0, lite ? 3 : 6);
     return (
@@ -6739,6 +6840,7 @@
               x.d +
               '">+ Action</button>';
           if (x.aid) b += '<button class="btn sm" data-actedit="' + x.aid + '">Open action</button>';
+          b += '<button class="ax" data-attdis="' + esc(x.key) + '" title="Dismiss for this day" aria-label="Dismiss for this day: ' + esc(String(x.txt).replace(/<[^>]+>/g, "")) + '">&times;</button>';
           return (
             '<div class="ai s' +
             x.sev +
@@ -6757,9 +6859,38 @@
         : AC.all && it.length > 6
           ? '<button class="lk" data-attall="0">Show fewer</button>'
           : "") +
+      hid +
       "</div>"
     );
   }
+  onClick(function (e) {
+    var t = e.target.closest && e.target.closest("[data-attdis],[data-attundis]");
+    if (!t) return;
+    S.dis = S.dis || {};
+    if (t.dataset.attdis) {
+      var k = t.dataset.attdis;
+      S.dis[k] = Date.now();
+      syncPush("b", k, S.dis[k]);
+      save();
+      render();
+      toast("Dismissed for this day", function () {
+        delete S.dis[k];
+        syncPush("b", k, null);
+        save();
+        render();
+      });
+    } else {
+      var pf = t.dataset.attundis + "|";
+      Object.keys(S.dis).forEach(function (k) {
+        if (k.indexOf(pf) === 0) {
+          delete S.dis[k];
+          syncPush("b", k, null);
+        }
+      });
+      save();
+      render();
+    }
+  });
   // ----- actions
   function owners() {
     var o = {};
@@ -6967,6 +7098,11 @@
       " open" +
       (od ? ' &middot; <b class="u-bad">' + od + " overdue</b>" : "") +
       ' &middot; shared with every device</div></div><button class="btn pri" data-actnew="">+ New action</button></div>';
+    // CI owns actions: show where the minutes went this week right above them
+    h +=
+      '<details class="card apar"' + (ROLE === "ci" ? " open" : "") + '><summary><b>Top losses this week</b> <span class="sub">' +
+      pretty(mondayOf(td)).slice(0, 5) + " to " + pretty(td).slice(0, 5) + ", minutes logged on missed hours</span></summary>" +
+      paretoHtml(paretoData(mondayOf(td), td, "")) + "</details>";
     h +=
       '<div class="seg rtabs">' +
       [
@@ -7843,12 +7979,12 @@
       lo = DAY0;
       hi = DAY0 + 480;
     }
-    return { crew: a.crew > 0 ? +a.crew : 0, st: a.st != null ? +a.st : Math.round(lo), en: a.en != null ? +a.en : Math.round(hi), set: a.st != null || a.en != null };
+    // hours = paid hours per person, set by the manager (default 8)
+    return { crew: a.crew > 0 ? +a.crew : 0, st: a.st != null ? +a.st : Math.round(lo), hrs: a.hrs > 0 ? +a.hrs : 8 };
   }
   function batchCost(b) {
     var L = labSet(),
-      span = Math.max(0, (b.en - b.st) / 60),
-      paid = Math.max(0, span - (span >= 6 ? L.lunch : 0)),
+      paid = Math.max(0, b.hrs),
       reg = Math.min(L.ot, paid),
       ot = Math.max(0, paid - L.ot);
     return { paid: paid, ot: ot * b.crew, cost: b.crew * (reg * L.rate + ot * L.rate * L.otm) };
@@ -7920,22 +8056,23 @@
     });
     var bs = batchSaved(date),
       bd = dr.BATCH || {},
-      bv = { crew: bd.crew != null ? bd.crew : bs.crew, st: bd.st != null ? bd.st : bs.st, en: bd.en != null ? bd.en : bs.en },
+      bv = { crew: bd.crew != null ? bd.crew : bs.crew, st: bd.st != null ? bd.st : bs.st, hrs: bd.hrs != null ? bd.hrs : bs.hrs },
       bc = batchCost(bv);
     T.ppl += bv.crew;
     T.cost += bc.cost;
     cards +=
       '<section class="card mpc mpbat' + (Object.keys(bd).length ? " mpchg" : "") + '" aria-label="Batching plan">' +
-      '<div class="mph"><b>Batching</b><span class="sub">' + (bv.crew ? bc.paid.toFixed(1) + " paid h each" : "add the batching crew") + "</span></div>" +
+      '<div class="mph"><b>Batching</b><span class="sub">' + (bv.crew ? "$" + fmt(Math.round(bc.cost)) + (bc.ot > 0.01 ? " &middot; includes overtime" : "") : "add the batching crew") + "</span></div>" +
       '<div class="mpr2">' +
       '<div class="mpf"><span class="mpl" id="mbls">STARTS</span>' +
       '<input type="time" step="300" class="mpv mpt" data-mbst="1" data-k="mb|st" value="' + hhmm(bv.st) + '" aria-labelledby="mbls">' +
       '<div class="mpctl"><button class="mpb" data-mbs="st|-15" aria-label="Batching start 15 minutes earlier">&minus;15 min</button><button class="mpb" data-mbs="st|15" aria-label="Batching start 15 minutes later">+15 min</button></div>' +
       '<span class="mpn">' + (bd.st != null ? '<b class="mpwas">was ' + clock(bs.st) + "</b>" : "&nbsp;") + "</span></div>" +
-      '<div class="mpf"><span class="mpl" id="mble">ENDS</span>' +
-      '<input type="time" step="300" class="mpv mpt" data-mben="1" data-k="mb|en" value="' + hhmm(bv.en) + '" aria-labelledby="mble">' +
-      '<div class="mpctl"><button class="mpb" data-mbs="en|-15" aria-label="Batching end 15 minutes earlier">&minus;15 min</button><button class="mpb" data-mbs="en|15" aria-label="Batching end 15 minutes later">+15 min</button></div>' +
-      '<span class="mpn">' + (bd.en != null ? '<b class="mpwas">was ' + clock(bs.en) + "</b>" : "&nbsp;") + "</span></div>" +
+      '<div class="mpf"><span class="mpl" id="mblh">HOURS EACH</span>' +
+      '<div class="mpctl"><button class="mpb mpbig" data-mbh="-0.5" aria-label="Batching half an hour less">&minus;</button>' +
+      '<input type="text" inputmode="decimal" class="mpv mpcn" data-mbhn="1" data-k="mb|hn" value="' + bv.hrs + '" aria-labelledby="mblh">' +
+      '<button class="mpb mpbig" data-mbh="0.5" aria-label="Batching half an hour more">+</button></div>' +
+      '<span class="mpn">' + (bd.hrs != null ? '<b class="mpwas">was ' + bs.hrs + "</b>" : "paid hours per person") + "</span></div>" +
       '<div class="mpf"><span class="mpl" id="mblc">PEOPLE</span>' +
       '<div class="mpctl"><button class="mpb mpbig" data-mbc="-1" aria-label="Batching one fewer person">&minus;</button>' +
       '<input type="text" inputmode="numeric" pattern="[0-9]*" class="mpv mpcn" data-mbcn="1" data-k="mb|cn" value="' + bv.crew + '" aria-labelledby="mblc">' +
@@ -7972,11 +8109,12 @@
       if (l === "BATCH") {
         var bsv = batchSaved(d),
           nb = Object.assign({}, S.lab[k] || {});
-        ["crew", "st", "en"].forEach(function (f) {
+        ["crew", "st", "hrs"].forEach(function (f) {
           if (o[f] != null) nb[f] = o[f];
         });
-        if (nb.st == null) nb.st = bsv.st; // keep the hours that were on screen once anything is saved
-        if (nb.en == null) nb.en = bsv.en;
+        if (nb.st == null) nb.st = bsv.st; // keep what was on screen once anything is saved
+        if (nb.hrs == null) nb.hrs = bsv.hrs;
+        delete nb.en;
         if (!(nb.crew > 0)) nb = null;
         if (nb) S.lab[k] = nb;
         else delete S.lab[k];
@@ -8019,7 +8157,7 @@
     });
   }
   onClick(function (e) {
-    var t = e.target.closest && e.target.closest("[data-mps],[data-mpc],[data-mpsh],[data-mpsave],[data-mpdiscard],[data-mpday],[data-mbs],[data-mbc]");
+    var t = e.target.closest && e.target.closest("[data-mps],[data-mpc],[data-mpsh],[data-mpsave],[data-mpdiscard],[data-mpday],[data-mbs],[data-mbc],[data-mbh]");
     if (!t) return;
     var d = curDate(),
       p;
@@ -8038,6 +8176,10 @@
       var bdr = plDraft(d).BATCH || {},
         bv0 = bdr[p[0]] != null ? bdr[p[0]] : batchSaved(d)[p[0]];
       batchSet(d, p[0], Math.round((bv0 + +p[1]) / 5) * 5);
+    } else if (t.dataset.mbh) {
+      var bdh = plDraft(d).BATCH || {},
+        bh0 = bdh.hrs != null ? bdh.hrs : batchSaved(d).hrs;
+      batchSet(d, "hrs", Math.max(0.5, Math.min(16, bh0 + +t.dataset.mbh)));
     } else if (t.dataset.mbc) {
       var bdc = plDraft(d).BATCH || {},
         bc0 = bdc.crew != null ? bdc.crew : batchSaved(d).crew;
@@ -8064,9 +8206,13 @@
     if (t.dataset.mpst) {
       var m = shiftMin(t.value);
       if (m != null) plSet(curDate(), t.dataset.mpst, "st", m);
-    } else if (t.dataset.mbst || t.dataset.mben) {
+    } else if (t.dataset.mbst) {
       var bm = shiftMin(t.value);
-      if (bm != null) batchSet(curDate(), t.dataset.mbst ? "st" : "en", bm);
+      if (bm != null) batchSet(curDate(), "st", bm);
+    } else if (t.dataset.mbhn) {
+      var bhv = Math.round(parseFloat(t.value) * 4) / 4;
+      if (bhv > 0 && bhv <= 16) batchSet(curDate(), "hrs", bhv);
+      else render();
     } else if (t.dataset.mbcn) {
       var bn = parseInt(t.value, 10);
       if (bn >= 0 && bn <= 60) batchSet(curDate(), "crew", bn);
@@ -8144,6 +8290,26 @@
     CW.off = v === 0 ? 0 : CW.off + v;
     render();
   });
+  // ---------- Hub (index.html): pick your view; below it, today's Board to look at (no buttons)
+  function hubHtml() {
+    var card = function (href, t, pill, tabs, d) {
+      return (
+        '<a class="hubc" href="' + href + '"><span class="hubt"><b>' + t + '</b><i>' + pill + "</i></span>" +
+        '<span class="hubtabs">' + tabs.map(function (x) {
+          return "<span>" + x + "</span>";
+        }).join("") + "</span><span class=\"hubd\">" + d + '</span><span class="hubgo">Open &rarr;</span></a>'
+      );
+    };
+    return (
+      '<div class="hubw"><h2 class="hubh">Hourly Tracker &middot; Plant 1730</h2><div class="hubs">Pick your view</div><div class="hubg">' +
+      card("lite.html", "Manager", "PLAN THE DAY", ["Today", "Week", "Plan"], "Are we on track, the week at a glance, and tomorrow's start times and people (lines and batching).") +
+      card("supervisor.html", "Supervisor", "RUN THE FLOOR", ["Board", "Schedule", "Huddle"], "Type what each product made, note the speed it ran, tick runs done, log lost-hour reasons and startups, run the huddle.") +
+      card("ci.html", "CI", "IMPROVE", ["Board", "Line speeds", "Actions", "Trends", "Labor", "Full schedule", "Demand"], "Line-speed notes and suggested changes, actions, and all the data to analyze.") +
+      '</div><div class="hubl"><a class="hubcrew" href="lines.html">Lines running this week <span>(for everyone)</span> &rarr;</a>' +
+      '<span class="hubmore"><a href="full.html">All tabs</a> &middot; <a href="practice-lite.html">Practice: manager</a> &middot; <a href="practice.html">Practice: supervisor / CI</a></span></div></div>' +
+      '<h3 class="gh hubbh">Board right now <span class="sub u-fw4">view only &middot; open Supervisor to enter anything</span></h3>'
+    );
+  }
   function buildMgrToday(date) {
     if (!date) return '<div class="card note-card">No schedule loaded yet.</div>';
     var L = TRACKED.map(function (l) {
@@ -8628,28 +8794,8 @@
     var date = curDate(),
       t = thr(),
       th = "";
-    (window.CREW
-      ? []
-      : LITE
-      ? [
-          ["Today", ""],
-          ["Week", ""],
-          ["Plan", ""],
-          ["Huddle", ""],
-          ["Actions", ""]
-        ]
-      : [
-          ["Board", ""],
-          ["Schedule", ""],
-          ["Huddle", ""],
-          ["Actions", ""],
-          ["Line speeds", ""],
-          ["Labor", ""],
-          ["Trends", " sep"],
-          ["Full schedule", ""],
-          ["Demand", ""]
-        ]
-    ).forEach(function (x) {
+    roleTabs()
+.forEach(function (x) {
       th +=
         '<button class="tab' +
         (x[0] === tab ? " on" : "") +
@@ -8685,7 +8831,7 @@
         (schedErr ? '<p class="sub u-bad">' + esc(schedErr) + "</p>" : "") +
         "</div>";
     else if (tab === "Schedule") h = buildSchedule(date);
-    else if (tab === "Board") h = buildBoard(date);
+    else if (tab === "Board") h = ROLE === "hub" ? hubHtml() + '<div class="hubro" aria-label="Board, read only">' + buildBoard(date).replace(/^<h2>Board<\/h2>/, "") + "</div>" : buildBoard(date);
     else if (tab === "Full schedule") h = buildFull(date);
     else h = buildBoard(date);
     var same = h === LAST.m;
@@ -11048,6 +11194,18 @@
     } else if (t.dataset.k === "spq") {
       SP.q = t.value;
       later(300);
+    } else if (t.dataset.spdin) {
+      var spk = t.dataset.spdin,
+        spv = parseFloat(t.value);
+      S.spd = S.spd || {};
+      if (t.value.trim() === "" || !(spv > 0)) {
+        delete S.spd[spk];
+        syncPush("v", spk, null);
+      } else {
+        S.spd[spk] = Math.round(spv * 10) / 10;
+        syncPush("v", spk, S.spd[spk]);
+      }
+      save(); // saved as you type, like the notes; CI sees it on Line speeds
     } else if (t.dataset.rn) {
       var rp = t.dataset.rn.split("|"),
         rk = rp[0] + "|" + rp[1],
@@ -11579,7 +11737,7 @@
     var map = LITE
       ? { t: "Today", w: "Week", s: "Today", p: "Plan" }
       : { b: "Board", t: "Trends", f: "Full schedule", d: "Demand", s: "Schedule", l: "Line speeds", c: "Labor" };
-    if (map[k.toLowerCase()]) {
+    if (map[k.toLowerCase()] && roleHas(map[k.toLowerCase()])) {
       go(map[k.toLowerCase()]);
       return;
     }
@@ -11630,7 +11788,9 @@
           hn.click();
           return;
         }
-        var order = LITE ? ["Today", "Week", "Plan"] : ["Board", "Schedule", "Line speeds", "Labor", "Trends", "Full schedule", "Demand"],
+        var order = roleTabs().map(function (x) {
+            return x[0];
+          }),
           i = order.indexOf(tab) + dir;
         if (i >= 0 && i < order.length) {
           tab = order[i];
@@ -11768,7 +11928,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261216-073619",
+  var BUILD = "20261216-081615",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11779,7 +11939,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261216-073619") {
+      if (m && m[1] !== BUILD && m[1] !== "20261216-081615") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");

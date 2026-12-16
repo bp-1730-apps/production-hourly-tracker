@@ -40,30 +40,15 @@
         d: D2,
         h: 5,
         m: 50,
-        go: tabBtn("Board"),
-        hl: '.attn [data-actedit="a3"]',
-        title: "Open the overdue action",
-        ctx: "Before start-up. Needs attention lists anything overdue.",
-        task: "Tap <b>Open action</b> on the PL1 capper chuck item.",
+        go: tabBtn("Huddle"),
+        hl: '[data-hcopy="h"]',
+        title: "Run the start-of-shift huddle",
+        ctx: "Huddle shows yesterday, this week's losses, right now and open actions.",
+        task: "Open <b>Huddle</b> and tap <b>Copy huddle summary</b>.",
         check: function () {
-          return !!document.querySelector('#modal [data-actsave="a3"]');
+          return !!T.ev["copy:Huddle summary"];
         },
-        ok: "Overdue actions stay on the Board for everyone until they're closed or re-dated. Close the dialog to continue."
-      },
-      {
-        d: D2,
-        h: 7,
-        m: 40,
-        go: tabBtn("Labor"),
-        hl: '[data-lbd="2026-11-17|PXM6"]',
-        title: "Record a short crew",
-        ctx: "PXM6 is 2 operators short. 2 people move over from PL1, which isn't scheduled today.",
-        task: "In <b>Labor</b>, tap PXM6's Tuesday cell, set <b>People on the line</b> to <b>8</b> and Save.",
-        check: function () {
-          var x = (S().lab || {})["2026-11-17|PXM6"];
-          return !!x && +x.crew === 8;
-        },
-        ok: "Cost per pound now uses the crew that actually ran."
+        ok: "Paste it into Teams: that's the meeting record."
       },
       {
         d: D2,
@@ -72,7 +57,7 @@
         go: tabBtn("Board"),
         hl: '.su-go[data-su^="2026-11-17|MP4"]',
         title: "Report a startup",
-        ctx: "MP4 started at 6:00 and counts came in its first hour, so the app suggests Yes.",
+        ctx: "MP4 made its first units on time, so the app suggests Yes.",
         task: "Tap <b>MP4 Report startup</b>.",
         check: function () {
           return !!(S().su || {})["2026-11-17|MP4"];
@@ -87,37 +72,26 @@
         hl: '[data-loss="PXM6|2|2026-11-17"]',
         title: "Give a lost hour its reason",
         ctx: "PXM6's filler jammed 3 times in the 8am hour (the red cell).",
-        task: "Tap PXM6's red <b>8am</b> cell, pick <b>Mechanical / breakdown</b>, tick <b>Also create an action</b>, give it an owner, and Save.",
+        task: "Tap PXM6's red <b>8am</b> cell, pick <b>Mechanical / breakdown</b> and Save.",
         check: function () {
           var l = (S().loss || {})["2026-11-17|PXM6|2"];
-          return (
-            !!l &&
-            acts().some(function (a) {
-              return a.l === "PXM6" && a.cause === "MECH" && (a.own || "").trim() && a.d === "2026-11-17";
-            })
-          );
+          return !!l && l.c === "MECH";
         },
-        ok: "The loss is on the Pareto and the fix has an owner and a due date."
+        ok: "The loss goes on CI's Pareto. CI turns repeat losses into actions."
       },
       {
         d: D2,
         h: 10,
         m: 15,
-        go: seq(tabBtn("Line speeds"), function () {
-          setTimeout(function () {
-            var b = document.querySelector('[data-spl="PXM6"]');
-            if (b) b.click();
-          }, 150);
-        }),
-        hl: 'textarea[data-rn="PXM6|008176|why"]',
-        title: "Explain a speed gap",
-        ctx: "Maintenance is holding PXM6's filler at 110 units/min until it's rebuilt.",
-        task: "In <b>Line speeds</b> → PXM6 → 008176, write that under <b>Why we are not running at this speed</b>.",
+        go: tabBtn("Schedule"),
+        hl: 'input[data-spdin="2026-11-17|PXM6|1"]',
+        title: "Note the speed a run ran",
+        ctx: "PXM6's 008176 is running at 110 units/min today.",
+        task: "In <b>Schedule</b>, type <b>110</b> in 008176's <b>Speed ran</b> box.",
         check: function () {
-          var n = (S().rnote || {})["PXM6|008176"];
-          return !!n && (n.why || "").length > 3;
+          return +((S().spd || {})["2026-11-17|PXM6|1"] || 0) > 0;
         },
-        ok: "The note shows on the manager's phone and in the weekly speed review."
+        ok: "CI sees it in Line speeds next to the target speed."
       },
       {
         d: D2,
@@ -171,16 +145,14 @@
         h: 14,
         m: 0,
         go: tabBtn("Board"),
-        hl: '.attn [data-actnew][data-actl="PXM6"]',
-        title: "Act on the catch-up rate",
-        ctx: "PXM6's alert says it can't recover in this run.",
-        task: 'Use <b>+ Action</b> on PXM6\'s alert to record your decision, e.g. "Run PXM6 into 2nd shift; tell scheduler".',
+        hl: ".attn [data-attdis]",
+        title: "Clear an alert you've handled",
+        ctx: "You already called maintenance about the top item on Needs attention.",
+        task: "Tap the <b>&times;</b> on any Needs attention item.",
         check: function () {
-          return acts().some(function (a) {
-            return a.src === "alert" && a.l === "PXM6";
-          });
+          return Object.keys(S().dis || {}).length > 0;
         },
-        ok: "Decided at 2:00, with an owner, instead of explained at 5:30."
+        ok: "It's gone for today on every device. Bring back undoes it."
       },
       {
         d: D2,
@@ -216,62 +188,15 @@
         d: D2,
         h: 9,
         m: 30,
-        go: tabBtn("Huddle"),
-        hl: '[data-hcopy="h"]',
-        title: "Run the daily huddle",
-        ctx: "Tier meeting. Huddle shows yesterday, this week's losses, right now and open actions.",
-        task: "Open <b>Huddle</b> and tap <b>Copy huddle summary</b>.",
+        go: function () {},
+        hl: '[data-tab="Week"]',
+        title: "Check the week",
+        ctx: "How is the week tracking?",
+        task: "Open the <b>Week</b> tab.",
         check: function () {
-          return !!T.ev["copy:Huddle summary"];
+          return X.getTab() === "Week";
         },
-        ok: "Paste it into Teams: that's the meeting record."
-      },
-      {
-        d: D2,
-        h: 9,
-        m: 35,
-        go: tabBtn("Actions"),
-        hl: '[data-actedit="a3"]',
-        title: "Re-date an overdue action",
-        ctx: "Maintenance says the PL1 chuck part arrives Friday.",
-        task: "In <b>Actions</b>, open the PL1 capper chuck action, set <b>Due</b> to <b>11/20/2026</b> and Save.",
-        check: function () {
-          return ((S().act || {}).a3 || {}).due === "2026-11-20";
-        },
-        ok: "It drops off the overdue list but stays open."
-      },
-      {
-        d: D2,
-        h: 11,
-        m: 0,
-        go: tabBtn("Today"),
-        hl: '.attn [data-actnew][data-actl="PXM6"]',
-        title: "Assign something from your phone",
-        ctx: "PXM6 is still well behind.",
-        task: 'On <b>Today</b>, tap <b>+ Action</b> on PXM6\'s alert (e.g. "Get rebuild date from maintenance") and Save.',
-        check: function () {
-          return acts().some(function (a) {
-            return a.src === "alert" && a.l === "PXM6";
-          });
-        },
-        ok: "No desk needed: it's on everyone's Actions list."
-      },
-      {
-        d: D2,
-        h: 11,
-        m: 5,
-        go: tabBtn("Today"),
-        hl: '[data-mnote^="PXM6|"]',
-        title: "Leave a speed note",
-        ctx: "You heard the filler is limited to 110 units/min.",
-        task: "On PXM6's card, tap <b>add note</b> and write why it isn't at target speed.",
-        check: function () {
-          var r = S().rnote || {};
-          return Object.keys(r).some(function (k) {
-            return k.indexOf("PXM6|") === 0 && ((r[k].why || "") + (r[k].sug || "")).length > 3;
-          });
-        },
-        ok: "Supervisors and CI see the same note in Line speeds."
+        ok: "Each line by day: % made, or what's still planned."
       },
       {
         d: D2,
@@ -288,46 +213,48 @@
         ok: "Jumps straight to the line running it."
       },
       {
-        d: D2,
-        h: 15,
-        m: 40,
-        go: tabBtn("Today"),
-        hl: '.su-go[data-su^="2026-11-17|2E"]',
-        title: "Catch a missed startup",
-        ctx: "2E's startup was never reported.",
-        task: "On 2E's card, tap <b>Report startup</b>.",
+        d: D3,
+        h: 6,
+        m: 0,
+        go: tabBtn("Plan"),
+        hl: '[data-mpc="PXM6|-1"]',
+        title: "Plan people for a line",
+        ctx: "Wednesday. PXM6 will be 2 people short.",
+        task: "In <b>Plan</b>, tap PXM6's <b>&minus;</b> twice, then <b>Save changes</b>.",
         check: function () {
-          return !!(S().su || {})["2026-11-17|2E"];
+          var x = (S().lab || {})["2026-11-18|PXM6"];
+          return !!x && x.crew > 0;
         },
-        ok: "Needs attention clears it, and the startups workbook gets the row."
-      },
-      {
-        d: D2,
-        h: 15,
-        m: 45,
-        go: function () {},
-        hl: '[data-tab="Week"]',
-        title: "Check the week",
-        ctx: "How is the week tracking?",
-        task: "Open the <b>Week</b> tab.",
-        check: function () {
-          return X.getTab() === "Week";
-        },
-        ok: "Each line by day: % made, or what's still planned."
+        ok: "Labor cost for the day updates for everyone."
       },
       {
         d: D3,
         h: 6,
-        m: 40,
-        go: tabBtn("Actions"),
-        hl: '[data-actst="a1|done"]',
-        title: "Close the loop",
-        ctx: "Wednesday. The film-roll kanban at PXM6 is in place.",
-        task: "In <b>Actions</b>, tap <b>Mark done</b> on the film-roll action.",
+        m: 5,
+        go: tabBtn("Plan"),
+        hl: '[data-mbc="1"]',
+        title: "Plan the batching crew",
+        ctx: "Batching needs 4 people today.",
+        task: "On the <b>Batching</b> card, tap <b>+</b> until it shows <b>4</b>, then <b>Save changes</b>.",
         check: function () {
-          return ((S().act || {}).a1 || {}).st === "done";
+          var x = (S().lab || {})["2026-11-18|BATCH"];
+          return !!x && +x.crew === 4;
         },
-        ok: "After a week its card compares Material-short minutes before vs since."
+        ok: "Batching hours and people are part of the day's labor total."
+      },
+      {
+        d: D3,
+        h: 8,
+        m: 10,
+        go: tabBtn("Today"),
+        hl: '.su-go[data-su^="2026-11-18|MP4"]',
+        title: "Report a startup from your phone",
+        ctx: "MP4's startup hasn't been reported.",
+        task: "On MP4's card, tap <b>Report startup</b>.",
+        check: function () {
+          return !!(S().su || {})["2026-11-18|MP4"];
+        },
+        ok: "Needs attention clears it, and the startups workbook gets the row."
       }
     ],
     ci: [
@@ -347,13 +274,63 @@
         ok: "Load schedule file and Send schedules to all devices live here too."
       },
       {
+        d: D2,
+        h: 5,
+        m: 50,
+        go: tabBtn("Board"),
+        hl: '.attn [data-actedit="a3"]',
+        title: "Open the overdue action",
+        ctx: "Needs attention lists anything overdue.",
+        task: "Tap <b>Open action</b> on the PL1 capper chuck item.",
+        check: function () {
+          return !!document.querySelector('#modal [data-actsave="a3"]');
+        },
+        ok: "Overdue actions stay on the Board until they're closed or re-dated. Close the dialog to continue."
+      },
+      {
+        d: D2,
+        h: 10,
+        m: 15,
+        go: seq(tabBtn("Line speeds"), function () {
+          setTimeout(function () {
+            var b = document.querySelector('[data-spl="PXM6"]');
+            if (b) b.click();
+          }, 150);
+        }),
+        hl: 'textarea[data-rn="PXM6|008176|why"]',
+        title: "Explain a speed gap",
+        ctx: "Maintenance is holding PXM6's filler at 110 units/min until it's rebuilt.",
+        task: "In <b>Line speeds</b> &rarr; PXM6 &rarr; 008176, write that under <b>Why we are not running at this speed</b>.",
+        check: function () {
+          var n = (S().rnote || {})["PXM6|008176"];
+          return !!n && (n.why || "").length > 3;
+        },
+        ok: "Sits next to the speeds supervisors note on each run."
+      },
+      {
+        d: D2,
+        h: 14,
+        m: 0,
+        go: tabBtn("Board"),
+        hl: '.attn [data-actnew][data-actl="PXM6"]',
+        title: "Act on the catch-up rate",
+        ctx: "PXM6's alert says it can't recover in this run.",
+        task: 'Use <b>+ Action</b> on PXM6\'s alert, e.g. "Run PXM6 into 2nd shift; tell scheduler", and Save.',
+        check: function () {
+          return acts().some(function (a) {
+            return a.src === "alert" && a.l === "PXM6";
+          });
+        },
+        ok: "Decided at 2:00, with an owner, instead of explained at 5:30."
+      },
+      {
         d: D3,
         h: 7,
         m: 0,
-        go: tabBtn("Huddle"),
+        go: tabBtn("Actions"),
         hl: ".par",
         title: "Read the Pareto",
-        ctx: "Wednesday morning. Huddle shows this week's loss Pareto.",
+        ctx: "Wednesday morning. Actions shows this week's loss Pareto at the top.",
         task: "Which loss has the most minutes this week?",
         quiz: true,
         check: function () {
@@ -373,7 +350,7 @@
         check: function () {
           return ((S().act || {}).a2 || {}).st === "doing";
         },
-        ok: "Status shows in the huddle for everyone."
+        ok: "Status shows in the supervisors' huddle."
       },
       {
         d: D3,
@@ -383,7 +360,7 @@
         hl: '[data-actst="a1|done"]',
         title: "Close a finished fix",
         ctx: "Film rolls are now staged at PXM6.",
-        task: "Tap <b>Mark done</b> on the film-roll action, then look at its card under <b>Done</b>.",
+        task: "Tap <b>Mark done</b> on the film-roll action.",
         check: function () {
           return ((S().act || {}).a1 || {}).st === "done";
         },
@@ -391,6 +368,7 @@
       },
       {
         d: D3,
+        at: "2026-11-20",
         h: 10,
         m: 0,
         go: tabBtn("Trends"),
@@ -405,6 +383,7 @@
       },
       {
         d: D3,
+        at: "2026-11-20",
         h: 10,
         m: 10,
         go: tabBtn("Line speeds"),
@@ -419,6 +398,7 @@
       },
       {
         d: D3,
+        at: "2026-11-20",
         h: 10,
         m: 20,
         go: tabBtn("Demand"),
@@ -433,34 +413,7 @@
       },
       {
         d: D3,
-        h: 10,
-        m: 30,
-        go: tabBtn("Demand"),
-        hl: '[data-dmt="build"]',
-        title: "Build your own metric",
-        ctx: "Any ratio from the schedule data.",
-        task: "Tap <b>+ Build a metric</b>, pick one (e.g. Cases per changeover) and <b>Save</b>.",
-        check: function () {
-          return Object.keys(S().cm || {}).length > 0;
-        },
-        ok: "Saved metrics show for every device under My metrics."
-      },
-      {
-        d: D3,
-        h: 10,
-        m: 40,
-        go: tabBtn("Full schedule"),
-        hl: '[data-fsec="pb"]',
-        title: "Check data problems",
-        ctx: "Bad workbook rows make every number wrong.",
-        task: "In <b>Full schedule</b>, open <b>Problems</b>.",
-        check: function () {
-          return X.FS.sec === "pb";
-        },
-        ok: "Missing counts, over-capacity days and hour mismatches."
-      },
-      {
-        d: D3,
+        at: "2026-11-20",
         h: 10,
         m: 50,
         go: tabBtn("Trends"),
@@ -498,9 +451,9 @@
     pk.id = "trpick";
     pk.innerHTML =
       '<div class="bx"><h2>Practice day</h2><p>A simulated Tuesday on MP4, PXM6, PL2 and 2E. Pick a role and do that role\'s tasks as the clock moves through the day. Nothing you do here touches real data.</p><div class="rl">' +
-      '<a href="practice.html?role=sup"><i style="background:#c8371e"></i><b>Supervisor</b><span>11 tasks · Full view · startups, lost-hour reasons, counts, handoff</span></a>' +
-      '<a href="practice-lite.html?role=mgr"><i style="background:#2c5f93"></i><b>Manager</b><span>8 tasks · Lite view · huddle, actions, phone check-ins</span></a>' +
-      '<a href="practice.html?role=ci"><i style="background:#2e7d4f"></i><b>Albert (CI)</b><span>10 tasks · Full view · Pareto, actions, trends, demand, export</span></a></div>' +
+      '<a href="practice.html?role=sup"><i style="background:#c8371e"></i><b>Supervisor</b><span>10 tasks · huddle, startups, lost-hour reasons, counts, speeds, handoff</span></a>' +
+      '<a href="practice-lite.html?role=mgr"><i style="background:#2c5f93"></i><b>Manager</b><span>5 tasks · the week, planning people and batching, startups</span></a>' +
+      '<a href="practice.html?role=ci"><i style="background:#2e7d4f"></i><b>Albert (CI)</b><span>11 tasks · actions, speed notes, Pareto, trends, demand, export</span></a></div>' +
       '<p style="margin:14px 0 0;font-size:13px">About 10 minutes per role. Each role keeps its own progress on this device.</p></div>';
     document.body.appendChild(pk);
     return;
@@ -541,7 +494,7 @@
     }
     var t = tm(s.d, s.h, s.m),
       dchg = $("date") && $("date").value !== s.d;
-    if (i >= 4 && T.role === "ci") t = tm("2026-11-20", s.h, s.m);
+    if (s.at) t = tm(s.at, s.h, s.m); // the clock shows another day while the data stays on d
     T.t = t;
     st.t = t;
     T.saveSt();

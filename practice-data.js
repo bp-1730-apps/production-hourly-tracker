@@ -1,12 +1,13 @@
 (function(){
 var q=new URLSearchParams(location.search),role=q.get("role")||"pick";
 if(["sup","mgr","ci","pick"].indexOf(role)<0)role="pick";
+if(role==="sup"||role==="ci"){window.ROLE=role}if(role!=="pick")document.documentElement.classList.add("r-"+role);
 var K="ht_practice_"+role+"_coach",st={};try{st=JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(e){}
 var T0=new Date(2026,10,17,5,30).getTime();
 var T=window.TRAIN={role:role,key:K,st:st,t:st.t||T0,ev:{},
   saveSt:function(){try{localStorage.setItem(K,JSON.stringify(T.st))}catch(e){}},
   seed:function(S){if(T.st.seeded)return;var P=PLANS,t=new Date(2026,10,16,15,0).getTime();
-    S.plans=JSON.parse(JSON.stringify(P));S.loss={};S.act={};S.su={};S.notes={};S.rnote={};S.lab={};S.cm={};S.acts={};S.mrun={};S.dones={};S.off={};
+    S.plans=JSON.parse(JSON.stringify(P));S.loss={};S.act={};S.su={};S.notes={};S.rnote={};S.lab={};S.cm={};S.acts={};S.mrun={};S.dones={};S.off={};S.spd={};S.dis={};
     S.loss["2026-11-16|PXM6|3"]={c:"MAT",m:33,at:t};S.loss["2026-11-16|PXM6|4"]={c:"MAT",m:24,at:t};S.notes["2026-11-16|PXM6|3"]="film roll ran out, waited on warehouse";
     S.loss["2026-11-16|MP4|6"]={c:"CO",m:27,at:t};S.notes["2026-11-16|MP4|6"]="005405 to 005406 changeover took 55 min vs 30 planned";
     ["MP4","PL1","PXM6","PL2"].forEach(function(l){S.su["2026-11-16|"+l]={at:t,ans:l==="PL1"?"No":"Yes"}});
