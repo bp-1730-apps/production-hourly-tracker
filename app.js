@@ -6802,7 +6802,12 @@
       return b.sev - a.sev;
     });
   }
+  // "Needs attention" is for the people who act on it: supervisors and CI (and the all-tabs view)
+  function attnOK() {
+    return ROLE === "sup" || ROLE === "ci" || ROLE === "all";
+  }
   function attnHtml(d, lite) {
+    if (!attnOK()) return "";
     var it = attnItems(d),
       hid = it.hidden
         ? '<div class="adis">' + it.hidden + " dismissed for this day &middot; <button class=\"lk\" data-attundis=\"" + d + '">Bring back</button></div>'
@@ -8741,7 +8746,7 @@
           ? '<span class="bdg" title="' + o + ' open">' + o + "</span>"
           : "";
     }
-    if (name === "Board" || name === "Today") {
+    if ((name === "Board" || name === "Today") && attnOK()) {
       var d = curDate();
       if (!d || d !== opDay()) return "";
       var n = attnCount(d);
@@ -11928,7 +11933,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261216-081615",
+  var BUILD = "20261216-082744",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11939,7 +11944,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261216-081615") {
+      if (m && m[1] !== BUILD && m[1] !== "20261216-082744") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
