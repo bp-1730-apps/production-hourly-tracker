@@ -8295,6 +8295,18 @@
     CW.off = v === 0 ? 0 : CW.off + v;
     render();
   });
+  // the views bar at the top of every page: highlight the page you're on
+  (function () {
+    var f = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/, "");
+    if (f === "hub") f = "index";
+    if (f === "practice-lite") f = "lite";
+    document.querySelectorAll(".vnav a").forEach(function (a) {
+      if (a.dataset.vn === f) {
+        a.classList.add("on");
+        a.setAttribute("aria-current", "page");
+      }
+    });
+  })();
   // ---------- Hub (index.html): pick your view; below it, today's Board to look at (no buttons)
   function hubHtml() {
     var card = function (href, t, pill, tabs, d) {
@@ -11933,7 +11945,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261216-082744",
+  var BUILD = "20261216-091805",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11944,7 +11956,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261216-082744") {
+      if (m && m[1] !== BUILD && m[1] !== "20261216-091805") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");

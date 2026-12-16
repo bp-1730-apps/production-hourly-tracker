@@ -377,7 +377,7 @@ table.lbt2 td.lbc{cursor:pointer;position:relative;min-width:104px;text-align:le
 
 /* ===== phones: compact one-row header, slimmer tabs, explanations tucked away ===== */
 @media(max-width:700px),(max-height:500px){
- .top{flex-wrap:nowrap;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
+ .top{flex-wrap:wrap;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px}
  .top .vsw:not(.hub){display:none}.top .vsw.hub{margin-left:0;min-width:40px;min-height:36px;font-size:18px}.top h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  .top .vsw{font-size:12px;padding:0 10px;height:34px;display:flex;align-items:center;flex:none}
  .top .day{margin:0;flex:1;min-width:0;gap:3px}
@@ -481,10 +481,12 @@ details.hint[open] summary{color:var(--ink)}details.hint .hb{color:var(--muted);
 .mpr2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 16px}.mpf{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.mpf .mpl{font-size:12px;letter-spacing:.06em}.mpf .mpt{width:100%;max-width:220px;height:56px;font-size:22px}.mpf .mpcn{width:72px;height:56px;font-size:24px}.mpf .mpb{height:44px;font-size:15px;padding:0 12px}.mpf .mpbig{min-width:56px;height:56px;font-size:26px}.mph b{font-size:22px}.mphint{font-size:16px;margin:2px 0 12px;color:var(--ink,#13233a)}.mpday{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:4px 0 6px}.mpday h2{text-align:center;margin:0;font-size:22px}.mpday .btn{min-height:44px;font-size:15px}.mpbtn{min-height:52px!important;font-size:17px!important;padding:0 22px!important}.mptot{font-size:16px}.mpcnt0{color:var(--muted,#5b6b7d);font-size:14px}.mpbat{border-top:4px solid #7a4fb5}
 .spdin{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;color:var(--muted)}.spdin input{width:64px;height:30px;border:1px solid #c9d4e2;border-radius:7px;text-align:center;font-size:13px}
 .ax{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid #c9d4e2;background:#fff;color:#5b6b7d;font-size:20px;line-height:1;cursor:pointer;margin-left:4px}.ax:hover{background:#eef2f7;color:#13233a}.adis{font-size:12px;color:var(--muted);margin-top:6px}.apar{padding:10px 14px;margin:8px 0}.apar summary{cursor:pointer}
+.vnav{flex:1 0 100%;order:-1;min-width:0;max-width:100%;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:-2px 0 2px}.vnav::-webkit-scrollbar{display:none}.vnav a{flex:0 0 auto;color:var(--ink,#16263a);text-decoration:none;font-size:13px;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(22,38,58,.07);border:1px solid rgba(22,38,58,.10);min-height:32px;display:inline-flex;align-items:center}.vnav a:hover{background:rgba(22,38,58,.14)}.vnav a.on{background:#16263a;color:#fff;border-color:#16263a}.top .vsw{display:none!important}@media print{.vnav{display:none}}
 </style>
 </head>
 <body>
 <header class="top">
+ <nav class="vnav" aria-label="Views"><a href="index.html" data-vn="index">&#8962; Home</a><a href="lite.html" data-vn="lite">Manager</a><a href="supervisor.html" data-vn="supervisor">Supervisor</a><a href="ci.html" data-vn="ci">CI</a><a href="lines.html" data-vn="lines">Lines<span class="vx"> this week</span></a></nav>
  <h1>Hourly Tracker</h1><a class="vsw" id="vsw" href="lite.html" title="Switch view">Manager<span class="vx"> view</span></a><a class="vsw hub" href="index.html?pick" title="All views" aria-label="All views (hub)">&#8962;</a>
  <div class="day"><button id="dPrev" title="Earlier day" aria-label="Earlier day">&#8249;</button><select id="date" aria-label="Plan day"></select><button id="dNext" title="Later day" aria-label="Later day">&#8250;</button></div>
  <div class="qs"><input id="q" type="search" placeholder="Find product ( / )" autocomplete="off" aria-label="Find a product"><div id="qres" hidden></div></div>
@@ -506,5 +508,5 @@ details.hint[open] summary{color:var(--ink)}details.hint .hb{color:var(--muted);
 <footer class="foot" id="foot">Counts, reasons, actions and notes sync to every device using this tracker.</footer>
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261216-082744"></script>
+<script src="app.js?v=20261216-091805"></script>
 </body></html>
