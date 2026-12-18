@@ -307,6 +307,9 @@ def main():
             line, date = key.split("|")
             if runs:
                 plans.setdefault(date, {})[line] = rounded(runs); n += 1
+            elif line in plans.get(date, {}):           # the workbook lists no products for that line-day: not running
+                del plans[date][line]
+                print("  ", line, date, "- no products in this workbook, removed")
         used += 1
         print("read", os.path.basename(path), "-", n, "line-days" + (", %d stale block(s) ignored" % skipped if skipped else ""))
     if json.dumps(plans, sort_keys=True) == before and os.path.exists("schedule.json"):

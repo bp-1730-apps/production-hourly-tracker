@@ -523,7 +523,9 @@
       var p = k.split("|");
       if (stale[k]) delete out[k];
       else if (!out[k].length) {
-        delete out[k]; // a block with no products is left out, so it cannot blank a line that day
+        // the workbook is the truth for its own week: a block with no products means the line is not running that day,
+        // even if an earlier upload had products there (saved as { clear: true } so it also hides the GitHub copy)
+        out[k] = { clear: true };
         empty.push(p[0] + " " + dayname(p[1]) + " " + pretty(p[1]).slice(0, 5));
       }
     });
@@ -534,7 +536,7 @@
       var m = /^(\S+) (\d{4}-\d\d-\d\d):/.exec(w);
       return !(m && stale[m[1] + "|" + m[2]]);
     });
-    if (empty.length) warn.unshift("No products listed (left as it was): " + empty.join(", "));
+    if (empty.length) warn.unshift("No products listed, so these show as not running: " + empty.join(", "));
     if (ns) warn.push(ns + " block" + (ns === 1 ? "" : "s") + " dated outside this week (" + pretty(addDays(week[0], 1)).slice(0, 5) + " to " + pretty(addDays(week[1], -1)).slice(0, 5) + ") skipped: old copies in the sheet");
     Object.defineProperty(out, "warn", { value: warn, enumerable: false });
     return out;
@@ -543,8 +545,9 @@
   // ---------- state helpers
   function allRunsOf(line, date) {
     var p = (S.plans[date] || {})[line];
+    if (p && p.clear) return []; // the newest workbook says this line is not running that day
     return (p && p.length ? p : (REMOTE[date] || {})[line] || []).slice();
-  } // a schedule loaded in the app (shared to every device) wins over the saved files; an empty one never blanks a line
+  } // a schedule loaded in the app (shared to every device) wins over the saved files; an old empty save never blanks a line
   // runs with planned start/end times (older schedules have none: daily totals only)
   function runsSorted(line, date) {
     var r = allRunsOf(line, date).filter(function (x) {
@@ -7964,45 +7967,78 @@
     var dr = plDraft(d),
       n = 0;
     Object.keys(dr).forEach(function (l) {
-      n += Object.keys(dr[l]).length;
+      n += l === "BATCH" ? 1 : Object.keys(dr[l]).length;
     });
     return n;
   }
-  // Batching: a crew that is not on a line. Saved per day as S.lab["date|BATCH"] = { crew, st, en } (minutes).
-  // Default hours: from the first line start to the last line end that day.
+  // Batching: crews that are not on a line, in one or more shifts.
+  // Saved per day as S.lab["date|BATCH"] = { sh: [{ st, hrs, crew }, ...] } (st in minutes, hrs = paid hours per person).
+  // Older saves ({ crew, st, hrs }) read as one shift.
   function batchSaved(d) {
     var a = (S.lab || {})[d + "|BATCH"] || {},
-      lo = Infinity,
-      hi = -Infinity;
+      lo = Infinity;
     TRACKED.forEach(function (l) {
       runsSorted(l, d).forEach(function (r) {
         lo = Math.min(lo, r.s);
-        hi = Math.max(hi, pend(r));
       });
     });
-    if (!isFinite(lo)) {
-      lo = DAY0;
-      hi = DAY0 + 480;
-    }
-    // hours = paid hours per person, set by the manager (default 8)
-    return { crew: a.crew > 0 ? +a.crew : 0, st: a.st != null ? +a.st : Math.round(lo), hrs: a.hrs > 0 ? +a.hrs : 8 };
+    if (!isFinite(lo)) lo = DAY0;
+    var sh = a.sh && a.sh.length ? a.sh : a.crew > 0 ? [{ st: a.st, hrs: a.hrs, crew: a.crew }] : [];
+    sh = sh.map(function (x) {
+      return { st: x.st != null ? +x.st : Math.round(lo), hrs: x.hrs > 0 ? +x.hrs : 8, crew: x.crew > 0 ? +x.crew : 0 };
+    });
+    if (!sh.length) sh = [{ st: Math.round(lo), hrs: 8, crew: 0 }];
+    return { sh: sh };
   }
-  function batchCost(b) {
+  function batchCost1(b) {
     var L = labSet(),
       paid = Math.max(0, b.hrs),
       reg = Math.min(L.ot, paid),
       ot = Math.max(0, paid - L.ot);
     return { paid: paid, ot: ot * b.crew, cost: b.crew * (reg * L.rate + ot * L.rate * L.otm) };
   }
-  function batchSet(d, f, v) {
-    var dr = plDraft(d),
-      cur = batchSaved(d),
-      o = Object.assign({}, dr.BATCH || {});
-    o[f] = v;
-    if (o[f] === cur[f]) delete o[f];
-    if (Object.keys(o).length) dr.BATCH = o;
-    else delete dr.BATCH;
+  function batchCost(sh) {
+    var o = { cost: 0, ot: 0, ppl: 0 };
+    sh.forEach(function (x) {
+      var c = batchCost1(x);
+      o.cost += c.cost;
+      o.ot += c.ot;
+      o.ppl += x.crew;
+    });
+    return o;
+  }
+  function batchNow(d) {
+    var dr = plDraft(d);
+    return dr.BATCH ? dr.BATCH.sh : batchSaved(d).sh;
+  }
+  // put a changed shift list in the draft (or take it out when it matches what's saved)
+  function batchPut(d, sh) {
+    var dr = plDraft(d);
+    if (JSON.stringify(sh) === JSON.stringify(batchSaved(d).sh)) delete dr.BATCH;
+    else dr.BATCH = { sh: sh };
     render();
+  }
+  function batchSet(d, i, f, v) {
+    var sh = JSON.parse(JSON.stringify(batchNow(d)));
+    if (!sh[i]) return;
+    sh[i][f] = v;
+    batchPut(d, sh);
+  }
+  // a new shift takes half of the last shift's hours and starts when that half ends; same people by default
+  function batchAdd(d) {
+    var sh = JSON.parse(JSON.stringify(batchNow(d))),
+      last = sh[sh.length - 1],
+      half = Math.max(0.5, Math.round(last.hrs * 2) / 4);
+    last.hrs = half;
+    sh.push({ st: Math.round(last.st + half * 60), hrs: half, crew: last.crew });
+    batchPut(d, sh);
+  }
+  function batchDel(d, i) {
+    var sh = JSON.parse(JSON.stringify(batchNow(d)));
+    if (sh.length < 2) return;
+    var gone = sh.splice(i, 1)[0];
+    (sh[i - 1] || sh[0]).hrs += gone.hrs; // its hours go back to the shift before it
+    batchPut(d, sh);
   }
   function buildPlan(date) {
     if (!date) return '<div class="card note-card">No schedule loaded yet.</div>';
@@ -8059,31 +8095,53 @@
         '<span class="mpn">' + (d0.crew != null ? '<b class="mpwas">was ' + cur.crew + "</b>" : "usual " + base) + (x && x.crews > 1 ? " &middot; 2 shifts" : "") + "</span></div>" +
         "</div></section>";
     });
-    var bs = batchSaved(date),
-      bd = dr.BATCH || {},
-      bv = { crew: bd.crew != null ? bd.crew : bs.crew, st: bd.st != null ? bd.st : bs.st, hrs: bd.hrs != null ? bd.hrs : bs.hrs },
-      bc = batchCost(bv);
-    T.ppl += bv.crew;
-    T.cost += bc.cost;
+    var bsv = batchSaved(date).sh,
+      bsh = batchNow(date),
+      bchg = !!dr.BATCH,
+      btot = batchCost(bsh);
+    T.ppl += btot.ppl;
+    T.cost += btot.cost;
+    var was = function (i, f, show) {
+      var o = bsv[i];
+      if (!bchg) return "&nbsp;";
+      if (!o) return '<b class="mpwas">new shift</b>';
+      return o[f] !== bsh[i][f] ? '<b class="mpwas">was ' + show(o[f]) + "</b>" : "&nbsp;";
+    };
     cards +=
-      '<section class="card mpc mpbat' + (Object.keys(bd).length ? " mpchg" : "") + '" aria-label="Batching plan">' +
-      '<div class="mph"><b>Batching</b><span class="sub">' + (bv.crew ? "$" + fmt(Math.round(bc.cost)) + (bc.ot > 0.01 ? " &middot; includes overtime" : "") : "add the batching crew") + "</span></div>" +
-      '<div class="mpr2">' +
-      '<div class="mpf"><span class="mpl" id="mbls">STARTS</span>' +
-      '<input type="time" step="300" class="mpv mpt" data-mbst="1" data-k="mb|st" value="' + hhmm(bv.st) + '" aria-labelledby="mbls">' +
-      '<div class="mpctl"><button class="mpb" data-mbs="st|-15" aria-label="Batching start 15 minutes earlier">&minus;15 min</button><button class="mpb" data-mbs="st|15" aria-label="Batching start 15 minutes later">+15 min</button></div>' +
-      '<span class="mpn">' + (bd.st != null ? '<b class="mpwas">was ' + clock(bs.st) + "</b>" : "&nbsp;") + "</span></div>" +
-      '<div class="mpf"><span class="mpl" id="mblh">HOURS EACH</span>' +
-      '<div class="mpctl"><button class="mpb mpbig" data-mbh="-0.5" aria-label="Batching half an hour less">&minus;</button>' +
-      '<input type="text" inputmode="decimal" class="mpv mpcn" data-mbhn="1" data-k="mb|hn" value="' + bv.hrs + '" aria-labelledby="mblh">' +
-      '<button class="mpb mpbig" data-mbh="0.5" aria-label="Batching half an hour more">+</button></div>' +
-      '<span class="mpn">' + (bd.hrs != null ? '<b class="mpwas">was ' + bs.hrs + "</b>" : "paid hours per person") + "</span></div>" +
-      '<div class="mpf"><span class="mpl" id="mblc">PEOPLE</span>' +
-      '<div class="mpctl"><button class="mpb mpbig" data-mbc="-1" aria-label="Batching one fewer person">&minus;</button>' +
-      '<input type="text" inputmode="numeric" pattern="[0-9]*" class="mpv mpcn" data-mbcn="1" data-k="mb|cn" value="' + bv.crew + '" aria-labelledby="mblc">' +
-      '<button class="mpb mpbig" data-mbc="1" aria-label="Batching one more person">+</button></div>' +
-      '<span class="mpn">' + (bd.crew != null ? '<b class="mpwas">was ' + bs.crew + "</b>" : "&nbsp;") + "</span></div>" +
-      "</div></section>";
+      '<section class="card mpc mpbat' + (bchg ? " mpchg" : "") + '" aria-label="Batching plan">' +
+      '<div class="mph"><b>Batching</b><span class="sub">' +
+      (btot.ppl ? btot.ppl + " people &middot; $" + fmt(Math.round(btot.cost)) + (btot.ot > 0.01 ? " &middot; includes overtime" : "") : "add the batching crew") +
+      "</span></div>" +
+      bsh
+        .map(function (x, i) {
+          var id = "mb" + i,
+            nm = "Batching" + (bsh.length > 1 ? " shift " + (i + 1) : "");
+          return (
+            (bsh.length > 1
+              ? '<div class="mbsh"><b>Shift ' + (i + 1) + "</b><span class=\"sub\">" + clock(x.st) + "&ndash;" + clock(x.st + x.hrs * 60) + "</span>" +
+                '<button class="btn sm" data-mbdel="' + i + '" aria-label="Remove ' + nm + '">Remove</button></div>'
+              : "") +
+            '<div class="mpr2">' +
+            '<div class="mpf"><span class="mpl" id="' + id + 's">STARTS</span>' +
+            '<input type="time" step="300" class="mpv mpt" data-mbst="' + i + '" data-k="mb|st|' + i + '" value="' + hhmm(x.st) + '" aria-labelledby="' + id + 's">' +
+            '<div class="mpctl"><button class="mpb" data-mbs="' + i + '|-15" aria-label="' + nm + ' start 15 minutes earlier">&minus;15 min</button><button class="mpb" data-mbs="' + i + '|15" aria-label="' + nm + ' start 15 minutes later">+15 min</button></div>' +
+            '<span class="mpn">' + was(i, "st", clock) + "</span></div>" +
+            '<div class="mpf"><span class="mpl" id="' + id + 'h">HOURS EACH</span>' +
+            '<div class="mpctl"><button class="mpb mpbig" data-mbh="' + i + '|-0.5" aria-label="' + nm + ' half an hour less">&minus;</button>' +
+            '<input type="text" inputmode="decimal" class="mpv mpcn" data-mbhn="' + i + '" data-k="mb|hn|' + i + '" value="' + x.hrs + '" aria-labelledby="' + id + 'h">' +
+            '<button class="mpb mpbig" data-mbh="' + i + '|0.5" aria-label="' + nm + ' half an hour more">+</button></div>' +
+            '<span class="mpn">' + (was(i, "hrs", String) === "&nbsp;" ? "paid hours per person" : was(i, "hrs", String)) + "</span></div>" +
+            '<div class="mpf"><span class="mpl" id="' + id + 'c">PEOPLE</span>' +
+            '<div class="mpctl"><button class="mpb mpbig" data-mbc="' + i + '|-1" aria-label="' + nm + ' one fewer person">&minus;</button>' +
+            '<input type="text" inputmode="numeric" pattern="[0-9]*" class="mpv mpcn" data-mbcn="' + i + '" data-k="mb|cn|' + i + '" value="' + x.crew + '" aria-labelledby="' + id + 'c">' +
+            '<button class="mpb mpbig" data-mbc="' + i + '|1" aria-label="' + nm + ' one more person">+</button></div>' +
+            '<span class="mpn">' + was(i, "crew", String) + "</span></div>" +
+            "</div>"
+          );
+        })
+        .join("") +
+      (bsh.length < 3 ? '<button class="btn mbadd" data-mbadd="1">+ Add a shift <span class="sub">(splits the last shift\'s hours in half)</span></button>' : "") +
+      "</section>";
     var n = plCount(date);
     var h =
       '<div class="mpday">' +
@@ -8112,15 +8170,10 @@
         o = dr[l];
       before[k] = { o: k in S.off ? S.off[k] : undefined, j: k in S.lab ? S.lab[k] : undefined };
       if (l === "BATCH") {
-        var bsv = batchSaved(d),
-          nb = Object.assign({}, S.lab[k] || {});
-        ["crew", "st", "hrs"].forEach(function (f) {
-          if (o[f] != null) nb[f] = o[f];
-        });
-        if (nb.st == null) nb.st = bsv.st; // keep what was on screen once anything is saved
-        if (nb.hrs == null) nb.hrs = bsv.hrs;
-        delete nb.en;
-        if (!(nb.crew > 0)) nb = null;
+        var keep = o.sh.filter(function (x) {
+            return x.crew > 0;
+          }),
+          nb = keep.length ? { sh: keep } : null;
         if (nb) S.lab[k] = nb;
         else delete S.lab[k];
         syncPush("j", k, nb);
@@ -8162,7 +8215,7 @@
     });
   }
   onClick(function (e) {
-    var t = e.target.closest && e.target.closest("[data-mps],[data-mpc],[data-mpsh],[data-mpsave],[data-mpdiscard],[data-mpday],[data-mbs],[data-mbc],[data-mbh]");
+    var t = e.target.closest && e.target.closest("[data-mps],[data-mpc],[data-mpsh],[data-mpsave],[data-mpdiscard],[data-mpday],[data-mbs],[data-mbc],[data-mbh],[data-mbadd],[data-mbdel]");
     if (!t) return;
     var d = curDate(),
       p;
@@ -8176,19 +8229,18 @@
       var dc = plDraft(d)[p[0]] || {},
         c0 = dc.crew != null ? dc.crew : plSaved(d, p[0]).crew;
       plSet(d, p[0], "crew", Math.max(1, Math.min(60, c0 + +p[1])));
-    } else if (t.dataset.mbs) {
-      p = t.dataset.mbs.split("|");
-      var bdr = plDraft(d).BATCH || {},
-        bv0 = bdr[p[0]] != null ? bdr[p[0]] : batchSaved(d)[p[0]];
-      batchSet(d, p[0], Math.round((bv0 + +p[1]) / 5) * 5);
-    } else if (t.dataset.mbh) {
-      var bdh = plDraft(d).BATCH || {},
-        bh0 = bdh.hrs != null ? bdh.hrs : batchSaved(d).hrs;
-      batchSet(d, "hrs", Math.max(0.5, Math.min(16, bh0 + +t.dataset.mbh)));
-    } else if (t.dataset.mbc) {
-      var bdc = plDraft(d).BATCH || {},
-        bc0 = bdc.crew != null ? bdc.crew : batchSaved(d).crew;
-      batchSet(d, "crew", Math.max(0, Math.min(60, bc0 + +t.dataset.mbc)));
+    } else if (t.dataset.mbs || t.dataset.mbh || t.dataset.mbc) {
+      p = (t.dataset.mbs || t.dataset.mbh || t.dataset.mbc).split("|");
+      var bi = +p[0],
+        bx = batchNow(d)[bi];
+      if (!bx) return;
+      if (t.dataset.mbs) batchSet(d, bi, "st", Math.round((bx.st + +p[1]) / 5) * 5);
+      else if (t.dataset.mbh) batchSet(d, bi, "hrs", Math.max(0.5, Math.min(16, bx.hrs + +p[1])));
+      else batchSet(d, bi, "crew", Math.max(0, Math.min(60, bx.crew + +p[1])));
+    } else if (t.dataset.mbadd) {
+      batchAdd(d);
+    } else if (t.dataset.mbdel) {
+      batchDel(d, +t.dataset.mbdel);
     } else if (t.dataset.mpsh) {
       p = t.dataset.mpsh.split("|");
       plSet(d, p[0], "crews", +p[1]);
@@ -8211,16 +8263,16 @@
     if (t.dataset.mpst) {
       var m = shiftMin(t.value);
       if (m != null) plSet(curDate(), t.dataset.mpst, "st", m);
-    } else if (t.dataset.mbst) {
+    } else if (t.dataset.mbst != null && t.dataset.mbst !== "") {
       var bm = shiftMin(t.value);
-      if (bm != null) batchSet(curDate(), "st", bm);
-    } else if (t.dataset.mbhn) {
+      if (bm != null) batchSet(curDate(), +t.dataset.mbst, "st", bm);
+    } else if (t.dataset.mbhn != null && t.dataset.mbhn !== "") {
       var bhv = Math.round(parseFloat(t.value) * 4) / 4;
-      if (bhv > 0 && bhv <= 16) batchSet(curDate(), "hrs", bhv);
+      if (bhv > 0 && bhv <= 16) batchSet(curDate(), +t.dataset.mbhn, "hrs", bhv);
       else render();
-    } else if (t.dataset.mbcn) {
+    } else if (t.dataset.mbcn != null && t.dataset.mbcn !== "") {
       var bn = parseInt(t.value, 10);
-      if (bn >= 0 && bn <= 60) batchSet(curDate(), "crew", bn);
+      if (bn >= 0 && bn <= 60) batchSet(curDate(), +t.dataset.mbcn, "crew", bn);
       else render();
     } else if (t.dataset.mpcn) {
       var v = parseInt(t.value, 10);
@@ -11945,7 +11997,7 @@
   });
   window.addEventListener("pagehide", saveNow);
   // new version check: the page compares its build stamp with the one on the server and offers a one-tap reload
-  var BUILD = "20261216-091805",
+  var BUILD = "20261218-090529",
     verT = 0;
   async function checkVersion() {
     if (window.TRAIN) return;
@@ -11956,7 +12008,7 @@
       if (!r.ok) return;
       var t = await r.text(),
         m = /var BUILD\s*=\s*"([^"]+)"/.exec(t);
-      if (m && m[1] !== BUILD && m[1] !== "20261216-091805") {
+      if (m && m[1] !== BUILD && m[1] !== "20261216-092848") {
         var el = $("toast");
         el.innerHTML = '<span>A new version of the tracker is available.</span><button data-reload="1">Reload</button>';
         el.classList.add("on");
